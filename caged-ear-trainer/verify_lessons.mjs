@@ -13,6 +13,15 @@ const code = ['theory','listening','ui','pages/lessons','pages/home','pages/prog
   readFileSync('static/' + name + '.js', 'utf8')).join('\n');
 runInNewContext(code + `
 let clock, played = [];
+for (const sr of [44100,48000]) {
+  for (const m of [40,52,60,69,76]) {
+    const tone = synthElectric(mtof(m),sr);
+    const pitch = detectPitch(tone.samples.slice(1000,9192),sr);
+    assert.ok(Math.abs(freqToMidi(pitch.freq)-m)<0.05);
+    assert.ok(tone.samples.every(x => Math.abs(x)<1));
+    assert.equal(tone.samples.at(-1) === 0,true);
+  }
+}
 for (let pc = 0; pc < 12; pc++) {
   for (const track of ['minorpop','pop','blues','vamp']) {
     const plan = jamPlan(track,pc);
@@ -33,7 +42,7 @@ for (const midi of [40,45,57,64,76]) {
 startClock = cfg => clock = cfg;
 atTime = (_, fn) => fn();
 clickAt = () => {};
-strumAt = p => played.push(p.frets);
+strumAt = (p, when, inst) => { assert.equal(inst,state.inst); played.push(p.frets); };
 initLessons();
 for (const chord of OPEN_CHORDS) {
   chord.f.forEach((f,i) => assert.equal(+LESSON_FINGERS[chord.id][i] > 0, f > 0));
@@ -69,7 +78,7 @@ $('jamMode').value = 'echo';
 $('jamTempo').value = 80;
 $('jamHarmony').checked = true;
 const calls = [];
-playAt = m => calls.push(m);
+playAt = (m,when,inst) => { assert.equal(inst,state.inst); calls.push(m); };
 PAGES.jam.init();
 PAGES.jam.render();
 $('jamFamily').value = 'auto';
@@ -89,6 +98,7 @@ for (const id of ['minor','major']) {
     for (const b of plan.bars) assert.ok(jamPhrase(plan,b,1).every(Boolean));
   }
 }
+state.inst = 'electric';
 startJam();
 for (let bar = 0; bar < 4; bar++) {
   calls.length = 0;

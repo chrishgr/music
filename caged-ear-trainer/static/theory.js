@@ -620,6 +620,30 @@ function synthPluck(f, sr, seconds = 2.6) {
   for (let i = 0; i < fade; i++) d[len - 1 - i] *= i / fade;
   return { samples: d, rate };
 }
+// Clean electric guitar. A plucked string heard through a neck pickup:
+// the pick and pickup positions attenuate different partials. A short,
+// bright attack gives way to a sustained fundamental.
+function synthElectric(f, sr, seconds = 3.2) {
+  const d = new Float32Array(Math.floor(sr * seconds));
+  for (let h = 1; h <= 12 && h*f < sr*0.45; h++) {
+    const w = 2*Math.PI*f*h/sr;
+    const loss = Math.exp(-(0.86 + 0.105*h*h) / sr);
+    const a = 2*Math.cos(w)*loss, b = loss*loss;
+    // Damped sine recurrence keeps chord generation off the expensive trig path.
+    let prev = 0, sample = 0.68*Math.sin(Math.PI*h*0.18)*Math.sin(Math.PI*h*0.24)*Math.sin(w)/h;
+    for (let i = 0; i < d.length; i++) {
+      d[i] += sample;
+      const next = a*sample - b*prev;
+      prev = sample;
+      sample = next;
+    }
+  }
+  const attack = Math.floor(sr*0.0015), fade = Math.min(d.length, Math.floor(sr*0.25));
+  for (let i = 0; i < attack; i++) d[i] *= i/attack;
+  for (let i = 0; i < fade; i++) d[d.length-1-i] *= i/fade;
+  return { samples:d, rate:1 };
+}
+
 // Simple additive piano-like tone: partials that die away faster the higher they are,
 // with a touch of string inharmonicity so it sounds less like an organ.
 function synthPiano(f, sr, seconds = 3) {

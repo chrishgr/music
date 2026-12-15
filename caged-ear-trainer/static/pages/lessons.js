@@ -10,7 +10,7 @@ const LESSONS = [
   ['Move the whole hand', ['G','D'], 'Strum all six strings for G and only the four thinnest for D. Aim finger 3 at the B string as you move to D. Practise the move silently first.', 'I can start each chord on the right string for four rounds.', 'chords'],
   ['Three chords in A', ['A','D','E','A'], 'Fit three fingertips behind fret 2 for A. Keep the high E string clear. Start on the A, D and low E strings respectively. Tap your foot through the two bars of A when the loop repeats.', 'I can keep a steady pulse through three rounds.', 'caged'],
   ['Minor chord changes', ['Am','Dm','Am','E'], 'For Dm, put finger 2 on G at fret 2, finger 3 on B at fret 3 and place finger 1 on the thinnest string at fret 1. Start Dm on the D string.', 'I can switch between all three shapes with clear high notes.', 'triads'],
-  ['Play a pop progression', ['G','D','Em','C'], 'Play one bar per chord. Start with a single downstroke on beat one, then strum on all four beats. Try the same loop with just the clicks.', 'I can play four rounds without the guide guitar.', 'progressions']
+  ['Play a pop progression', ['G','D','Em','C'], 'Play one bar per chord. Start with a single downstroke on beat one, then strum on all four beats. Try the same loop with just the clicks.', 'I can play four rounds without the guide chords.', 'progressions']
 ];
 
 function initLessons() {
@@ -41,7 +41,7 @@ function initLessons() {
       <div class="lessonControls">
         <button class="primary" id="lessonPlay">Play along</button>
         <label>Tempo <input type="range" min="40" max="120" step="5" id="lessonTempo"> <output id="lessonBpm" for="lessonTempo"></output></label>
-        <label><input type="checkbox" id="lessonGuide" checked> Guide guitar</label>
+        <label><input type="checkbox" id="lessonGuide" checked> Guide chords</label>
       </div>
       <small>Count in for four clicks. Strum on beat 1 of each bar and let it ring for four beats. The sequence repeats.</small>
     </div>
@@ -87,7 +87,7 @@ function initLessons() {
   };
   shapes.onclick = e => {
     const b = e.target.closest('button');
-    if (b) { stopAll(); arpeggio(grip(b.dataset.grip), 0, 'guitar', 0.5); }
+    if (b) { stopAll(); arpeggio(grip(b.dataset.grip), 0, state.inst, 0.5); }
   };
   $('lessonTempo').value = tempo;
   $('lessonBpm').value = tempo + ' bpm';
@@ -107,7 +107,7 @@ function initLessons() {
       const { bar, beat } = info;
       const id = bar ? chords[(bar - 1) % chords.length] : null;
       clickBeat({}, info, when);
-      if (id && !beat && $('lessonGuide').checked) strumAt(grip(id), when, 'guitar');
+      if (id && !beat && $('lessonGuide').checked) strumAt(grip(id), when, state.inst);
       atTime(when, () => {
         cue.textContent = (id || 'Count in') + ' · ' + (beat+1) + ' / 4 → ' + chords[bar % chords.length];
         for (const b of shapes.children) b.classList.toggle('playing', b.dataset.grip === id);

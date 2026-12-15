@@ -4,7 +4,12 @@ function initGlobals() {
   applyMode();
   setPressed($('inst'), state.inst);
   setPressed($('nota'), state.notation);
-  onButton($('inst'), b => { state.inst = b.dataset.v; setPressed($('inst'), state.inst); save(); });
+  onButton($('inst'), b => {
+    state.inst = b.dataset.v;
+    setPressed($('inst'), state.inst);
+    save();
+    if (!CLOCK.running && !mic.stream && !JAM.stream) play(60, 0, state.inst);
+  });
   onButton($('nota'), b => {
     state.notation = naming.system = b.dataset.v;
     setPressed($('nota'), state.notation); save(); rerender();
@@ -22,10 +27,10 @@ function initGlobals() {
     const lab = e.target.closest('[data-labels] button');
     if (lab) { state.labels = lab.dataset.v; save(); rerender(); return; }
     if (e.target.closest('[data-stop]')) { stopAll(); return; }
-    // A note on a neck plays as guitar, lights up on the piano, and counts as a mark in the practice tasks
+    // A note on a neck uses the selected sound, lights up on the piano, and counts as a mark in the practice tasks
     const cell = e.target.closest('svg.neck [data-k]');
     if (cell) {
-      play(+cell.dataset.m, 0, 'guitar', cell.dataset.k);
+      play(+cell.dataset.m, 0, state.inst, cell.dataset.k);
       const P = PAGES[current.page];
       if (P.onNeck) P.onNeck(cell.dataset.k, +cell.dataset.m, current.sub);
       return;

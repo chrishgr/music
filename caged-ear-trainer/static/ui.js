@@ -29,7 +29,7 @@ for (const k of Object.keys(DEFAULTS)) state[k] = saved[k] !== undefined ? saved
 // Values from older versions or a damaged store fall back to the defaults
 if (!ROOTS.includes(state.root)) state.root = DEFAULTS.root;
 if (!['guitar', 'piano'].includes(state.mainInst)) state.mainInst = DEFAULTS.mainInst;
-if (!['guitar', 'piano'].includes(state.inst)) state.inst = DEFAULTS.inst;
+if (!['guitar', 'electric', 'piano'].includes(state.inst)) state.inst = DEFAULTS.inst;
 // The piano became the default sound for both instruments (soundV 2). A sound saved before that was
 // almost always the old default, guitar, so it is reset to piano once; it can be changed back at the top.
 if (saved.soundV !== DEFAULTS.soundV) { state.inst = DEFAULTS.inst; state.soundV = DEFAULTS.soundV; }
@@ -75,7 +75,8 @@ function buffer(m, inst) {
   const key = inst + m;
   if (!audio.cache.has(key)) {
     const c = ctx();
-    const r = inst === 'piano' ? synthPiano(mtof(m), c.sampleRate) : synthPluck(mtof(m), c.sampleRate);
+    const synth = inst === 'piano' ? synthPiano : inst === 'electric' ? synthElectric : synthPluck;
+    const r = synth(mtof(m), c.sampleRate);
     const buf = c.createBuffer(1, r.samples.length, c.sampleRate);
     buf.getChannelData(0).set(r.samples);
     audio.cache.set(key, { buf, rate: r.rate });
@@ -141,9 +142,11 @@ function endSession(holder) {
 // Strum a position from the lowest string up (or the highest, for an up-strum), every note lighting up where it is played
 function strumAt(p, when, inst = state.inst, { gap = 0.045, up = false, vol = 1 } = {}) {
   const notes = p.frets.map((f, k) => f < 0 ? null : { m: TUNING[p.strings[k]] + f, where: noteKey(p.strings[k], f) }).filter(Boolean);
+  if (inst === 'piano') gap = Math.min(gap, 0.003);
   (up ? notes.reverse() : notes).forEach((n, i) => playAt(n.m, when + i * gap, inst, n.where, vol));
 }
 function strum(p, at = 0, inst = state.inst, gap = 0.045) {
+  if (inst === 'piano') gap = Math.min(gap, 0.003);
   p.frets.forEach((f, k) => { if (f >= 0) play(TUNING[p.strings[k]] + f, at + k * gap, inst, noteKey(p.strings[k], f)); });
 }
 // One note at a time from the lowest string, then all together

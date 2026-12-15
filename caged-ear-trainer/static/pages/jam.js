@@ -218,11 +218,11 @@ function startJam() {
     }
     if ($('jamBass').checked && beat%2 === 0) playAt(32+(parseNote(b.c.root).pc+4)%12,when,'piano',null,0.52);
     if ($('jamHarmony').checked) for (const [at,up,vol] of STRUMS.folk(beat)) {
-      strumAt(b.grip,when+at*len,'guitar',{gap:0.012,up,vol:vol*0.36});
+      strumAt(b.grip,when+at*len,state.inst,{gap:0.012,up,vol:vol*0.36});
     }
     if (echo && !answer && beat < 3) {
       const d = jamPhrase(plan,b,turn)[beat];
-      playAt(TUNING[d.st]+d.f,when,'guitar',noteKey(d.st,d.f),1.25);
+      playAt(TUNING[d.st]+d.f,when,state.inst,noteKey(d.st,d.f),1.25);
     }
   }});
 }
