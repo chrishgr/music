@@ -9,10 +9,27 @@ const document = { querySelectorAll: () => [], getElementById(id) {
   return elements.get(id);
 }};
 const localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
-const code = ['theory','ui','pages/lessons','pages/home'].map(name =>
+const code = ['theory','ui','pages/lessons','pages/home','pages/progressions','pages/jam'].map(name =>
   readFileSync('static/' + name + '.js', 'utf8')).join('\n');
 runInNewContext(code + `
 let clock, played = [];
+for (let pc = 0; pc < 12; pc++) {
+  for (const track of ['minorpop','pop','blues','vamp']) {
+    const plan = jamPlan(track,pc);
+    assert.equal(plan.bars.length, track === 'blues' ? 12 : track === 'vamp' ? 1 : 4);
+    assert.equal(plan.box.length,12);
+    plan.bars.forEach((bar,i) => {
+      const phrase = jamPhrase(plan,bar,i);
+      assert.ok(phrase.every(d => plan.box.includes(d)));
+      assert.ok(bar.targets.includes(phrase[2].item));
+      for (const m of positionMidis(bar.grip)) assert.ok(bar.chord.some(t => t.pc === m%12));
+    });
+  }
+}
+for (const midi of [40,45,57,64,76]) {
+  const samples = Float32Array.from({length:4096},(_,i) => Math.sin(2*Math.PI*mtof(midi)*i/48000));
+  assert.equal(Math.round(freqToMidi(detectPitch(samples,48000).freq)),midi);
+}
 startClock = cfg => clock = cfg;
 atTime = (_, fn) => fn();
 clickAt = () => {};
@@ -45,5 +62,26 @@ initLessons();
 assert.equal($('lessonPick').value, LESSONS.length - 1);
 assert.equal($('lessonDone').checked, true);
 assert.equal($('lessonCount').textContent, '7 / 7 complete');
-`, { assert, document, localStorage, Option: class {}, clearInterval, clearTimeout });
+Object.assign($('jamNeck'), {dataset:{}, setAttribute(){}, classList:{toggle(){}}, querySelector(){return null;}});
+$('jamTrack').value = 'minorpop';
+$('jamArea').value = 'box';
+$('jamMode').value = 'echo';
+$('jamTempo').value = 80;
+$('jamHarmony').checked = true;
+const calls = [];
+playAt = m => calls.push(m);
+PAGES.jam.init();
+PAGES.jam.render();
+startJam();
+for (let bar = 0; bar < 4; bar++) {
+  calls.length = 0;
+  for (let beat = 0; beat < 4; beat++) clock.onBeat({bar,beat,len:0.75},0);
+  assert.equal(calls.length, bar%2 ? 3 : 0);
+  assert.equal(JAM.turn, bar === 3 ? 1 : 0);
+  assert.equal(JAM.answer, bar === 2);
+}
+assert.ok(played.length > 0);
+stopAll();
+assert.equal(JAM.running,false);
+`, { assert, document, window:{addEventListener(){}}, localStorage, Option: class {}, clearInterval, clearTimeout });
 console.log('Lesson checks passed');

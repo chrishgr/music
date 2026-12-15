@@ -1,6 +1,7 @@
 /* Home: the main instrument and one card per page. In piano mode the guitar pages (CAGED, Triads) have no card,
    and the cards that differ say what the page does on the piano (piano). */
 const HOME_CARDS = [
+  { page: 'jam', title: 'Jam', text: 'Improvise over a backing band. Answer a guitar phrase or solo freely, with live note feedback from your microphone.' },
   { page: 'scales', title: 'Scales', text: 'Ten scales and modes on the whole neck or one position at a time, with the chords that belong to each scale.',
     piano: 'Ten scales and modes, played up and down the keyboard over one or two octaves, with the chords that belong to each scale.' },
   { page: 'chords', title: 'Chords', text: 'Fourteen chord types with grips you can play. Click a chord diagram to hear the grip and see it on the neck and the piano.',

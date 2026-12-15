@@ -42,6 +42,7 @@
     <a href="#/caged" data-page="caged" data-mode="guitar">CAGED</a>
     <a href="#/triads" data-page="triads" data-mode="guitar">Triads</a>
     <a href="#/progressions" data-page="progressions">Progressions</a>
+    <a href="#/jam" data-page="jam" data-mode="guitar">Jam</a>
     <a href="#/metronome" data-page="metronome">Metronome</a>
     <a href="#/ear" data-page="ear">Ear training</a>
     <a href="#/tuner" data-page="tuner">Tuner</a>
@@ -413,6 +414,42 @@
     </div>
   </section>
 
+  <!-- ============ JAM ============ -->
+  <section class="page" id="page-jam" hidden>
+    <div class="page-head">
+      <h2>Jam</h2>
+      <p class="lede">Start with two notes. Repeat a rhythm, leave a gap and land on a gold note as the chord changes.</p>
+    </div>
+    <div class="controls">
+      <div class="field"><span class="lbl">Key</span><div class="seg roots" data-roots role="group" aria-label="Jam key"></div></div>
+      <label class="field">Backing<select id="jamTrack">
+        <option value="minorpop">Minor pop</option><option value="pop">Major pop</option>
+        <option value="blues">12-bar blues</option><option value="vamp">One minor chord</option>
+      </select></label>
+      <label class="field">Exercise<select id="jamMode"><option value="solo">Free solo</option><option value="echo">Call &amp; response</option></select></label>
+      <label class="field">Fretboard<select id="jamArea"><option value="box">Pentatonic box</option><option value="all">Whole neck</option></select></label>
+    </div>
+    <div class="lessonPlayer">
+      <div class="lessonControls">
+        <button class="primary" id="jamPlay">Start jam</button>
+        <label>Tempo <input type="range" min="45" max="150" value="80" id="jamTempo"><output for="jamTempo" id="jamBpm">80 bpm</output></label>
+        <label><input id="jamHarmony" type="checkbox" checked> Chords</label>
+        <label><input id="jamBass" type="checkbox" checked> Bass</label>
+        <label><input id="jamDrums" type="checkbox" checked> Drums</label>
+      </div>
+      <div id="jamBars"></div>
+      <div class="lessonHead"><strong id="jamCue"></strong><span id="jamTarget"></span></div>
+      <div id="jamTask"></div>
+    </div>
+    <div class="lessonControls">
+      <button id="jamMic" aria-pressed="false">Enable microphone</button>
+      <strong id="jamReading">Play one note at a time or tap the fretboard.</strong>
+    </div>
+    <p class="hint">Use headphones to keep the band out of the mic. Audio stays on this device. Rings show possible positions of the same pitch, not which string you played.</p>
+    <h3 id="jamScale"></h3>
+    <div class="scroll"><svg class="neck" id="jamNeck" role="img" aria-label="Pentatonic scale and current chord targets"></svg></div>
+    <p class="hint">Gold = scale notes in the current chord. White = other scale notes. Try a passing note outside the scale and resolve it by a half step.</p>
+  </section>
   <!-- ============ PROGRESSIONS ============ -->
   <section class="page" id="page-progressions" hidden>
     <div class="page-head">
@@ -783,5 +820,6 @@
 <script src="static/pages/metronome.js"></script>
 <script src="static/pages/ear.js"></script>
 <script src="static/pages/tuner.js"></script>
+<script src="static/pages/jam.js"></script>
 <script src="static/pages/profile.js"></script>
 <script src="static/main.js"></script>

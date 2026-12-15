@@ -551,3 +551,11 @@ details.table-view table { margin-top: 6px; }
 @media (max-width: 840px) {
   .lessonBody { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+#jamBars { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; margin: 14px 0; }
+#jamBars span { background: var(--surface); border-radius: 6px; padding: 7px 2px; text-align: center; font: 700 1.1rem var(--display); }
+#jamBars [aria-current] { background: var(--ink); color: var(--surface); box-shadow: inset 0 -4px var(--root); }
+#jamCue { font: 700 1.1rem var(--mono); }
+#jamReading { color: var(--good); }
+#jamNeck .heard { fill: none; stroke: #66fff3; stroke-width: 3; pointer-events: none; }
+#jamNeck.focused { min-width: 0; max-width: 620px; display: block; margin: auto; }

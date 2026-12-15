@@ -570,7 +570,7 @@ function rerender() {
    guitar-only pages, CAGED and Triads, are hidden: the body gets the class piano-mode, and anything marked
    data-mode="guitar" or data-mode="piano" shows only in that mode. */
 const pianoMode = () => state.mainInst === 'piano';
-const GUITAR_PAGES = ['caged', 'triads'];
+const GUITAR_PAGES = ['caged', 'triads', 'jam'];
 function applyMode() { document.body.classList.toggle('piano-mode', pianoMode()); }
 function placeInstruments() {
   const el = $('page-' + current.page);
