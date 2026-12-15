@@ -432,10 +432,11 @@
 
     <div class="note-box">
     <div class="lessonControls">
+      <label>Listen for <select id="jamInputMode"><option value="single">Single notes</option><option value="chords">Chords &amp; multiple notes</option></select></label>
       <button id="jamMic" aria-pressed="false">Enable microphone</button>
       <strong id="jamReading">Play one note at a time or tap the fretboard.</strong>
     </div>
-    <p class="hint">Use headphones to keep the band out of the mic. Audio stays on this device. Rings show possible positions of the same pitch, not which string you played.</p>
+    <p class="hint">Use headphones to keep the band out of the mic. For chords, let the strings ring together. Chord names are estimates. Audio stays on this device. Rings show possible positions of the same pitch, not which string you played.</p>
 
       <div class="lessonControls">
         <button id="jamFollow" aria-pressed="false">Find my scale</button>
@@ -677,7 +678,7 @@
       <p class="lede">Tune the guitar, hit a note with your voice or instrument, or guess a note by ear.</p>
     </div>
     <nav class="subtabs" aria-label="Tuner">
-      <a href="#/tuner/tune" data-sub="tune">Tune guitar</a><a href="#/tuner/hit" data-sub="hit">Hit the note</a><a href="#/tuner/guess" data-sub="guess">Guess the note</a>
+      <a href="#/tuner/tune" data-sub="tune">Tune guitar</a><a href="#/tuner/sing" data-sub="sing">Sing</a><a href="#/tuner/hit" data-sub="hit">Hit the note</a><a href="#/tuner/guess" data-sub="guess">Guess the note</a>
     </nav>
     <div class="controls">
       <div class="field" id="f-range">
@@ -692,6 +693,17 @@
       <label class="check" id="f-playtarget"><input type="checkbox" id="playTarget"> Play the note</label>
       <label class="check" id="f-showname"><input type="checkbox" id="showName"> Show the note name</label>
       <label class="check" id="f-ref"><input type="checkbox" id="refA"> Play A as a reference first</label>
+    </div>
+
+    <div id="singBox" hidden>
+      <div class="controls">
+        <label class="field">Sing to<select id="singTarget"></select></label>
+        <button id="singPlay">Hear target</button>
+        <button id="singReset">Clear trace</button>
+      </div>
+      <p class="hint">Use headphones. Sing a steady vowel. Green means within 20 cents of the target. Free singing measures the nearest note as you move between pitches.</p>
+      <svg id="singTrace" viewBox="0 0 600 120" style="width:100%;max-width:760px;display:block;margin:auto" role="img" aria-label="Pitch over six seconds, high above the centre line and low below it"></svg>
+      <p class="hint" id="singScore"></p>
     </div>
 
     <div class="micbar" id="micbar">
@@ -831,7 +843,8 @@
 <script src="static/pages/progressions.js"></script>
 <script src="static/pages/metronome.js"></script>
 <script src="static/pages/ear.js"></script>
-<script src="static/pages/tuner.js"></script>
-<script src="static/pages/jam.js?v=2"></script>
+<script src="static/listening.js"></script>
+<script src="static/pages/tuner.js?v=sing1"></script>
+<script src="static/pages/jam.js?v=poly1"></script>
 <script src="static/pages/profile.js"></script>
 <script src="static/main.js"></script>

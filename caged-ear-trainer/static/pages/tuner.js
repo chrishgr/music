@@ -26,6 +26,47 @@ const midiLabel = m => pcName(m) + octaveOf(m);
 const randomIn = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const comma = (x, d) => x.toFixed(d).replace('.', ',');
 
+const voice = {points:[], target:60, muteUntil:0};
+function drawVoice() {
+  const sung = voice.points.filter(p => p !== null);
+  const percent = sung.length ? Math.round(100*sung.filter(p => p.good).length/sung.length) : null;
+  $('singScore').textContent = 'Last 6 seconds · ' + (percent === null ? 'Waiting for your voice' : percent + '% of voiced samples on pitch') +
+    ' · Top = sharp, bottom = flat. Edges show deviations of 100 cents or more.';
+  let svg = '<rect x="50" width="550" height="120" fill="var(--accent-soft)" rx="6"/>' +
+    '<rect x="50" y="50" width="550" height="20" fill="var(--good)" opacity=".15"/>';
+  for (const [y,label] of [[10,'+100'],[60,'0'],[110,'−100']]) {
+    svg += `<path d="M50 ${y}H600" stroke="var(--muted)" opacity=".45"/><text x="4" y="${y+4}" font-size="13" fill="var(--ink)">${label}</text>`;
+  }
+  voice.points.forEach((p,i) => {
+    if (p) svg += `<circle cx="${597-(voice.points.length-1-i)*5.45}" cy="${60-Math.max(-100,Math.min(100,p.cents))/2}" r="3" fill="var(--${p.good?'good':'accent'})"/>`;
+  });
+  $('singTrace').innerHTML = svg;
+}
+function resetVoice() {
+  voice.points = [];
+  mic.hist = [];
+  drawVoice();
+  renderReading(null);
+}
+function setupVoice() {
+  $('singTarget').replaceChildren(new Option('Free singing',''),
+    ...Array.from({length:46},(_,i) => new Option(midiLabel(36+i),36+i)));
+  $('singTarget').value = voice.target ?? '';
+  $('singPlay').disabled = voice.target === null;
+}
+function initVoice() {
+  $('singTarget').onchange = e => {
+    voice.target = e.target.value === '' ? null : +e.target.value;
+    resetVoice(); renderTuner();
+  };
+  $('singPlay').onclick = () => {
+    stopAll(); play(voice.target,0,'piano');
+    voice.muteUntil = performance.now()+1500;
+    mic.hist = [];
+  };
+  $('singReset').onclick = resetVoice;
+}
+
 function drawGauge() {
   const X = c => GAUGE_CENTER + c * GAUGE_SCALE;
   let g = `<rect class="g-zone" x="${X(-5)}" y="14" width="${X(5) - X(-5)}" height="50" rx="3"/>`;
@@ -46,11 +87,15 @@ function setNeedle(cents, good) {
 
 async function startMic() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showMicProblem(); return; }
+  const token = mic.pending = {};
   try {
     const c = ctx();
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }   // raw signal gives the most stable pitch
     });
+    if (token !== mic.pending) return stream.getTracks().forEach(t => t.stop());
+    mic.stream = stream;
+    stream.getAudioTracks()[0].onended = () => { if (mic.stream === stream) stopMic(); };
     const analyser = c.createAnalyser();
     analyser.fftSize = PITCH_WINDOW;
     c.createMediaStreamSource(stream).connect(analyser);
@@ -58,10 +103,15 @@ async function startMic() {
     mic.timer = setInterval(tick, 60);
     $('micNotice').hidden = true;
     HIT_TIMER.start();
-  } catch (e) { showMicProblem(); }
+  } catch (e) {
+    if (token !== mic.pending) return;
+    stopMic();
+    showMicProblem();
+  }
   renderTuner();
 }
 function stopMic() {
+  mic.pending = null;
   clearInterval(mic.timer);
   HIT_TIMER.cancel();
   if (mic.stream) mic.stream.getTracks().forEach(t => t.stop());
@@ -71,9 +121,7 @@ function stopMic() {
 }
 function showMicProblem() {
   const n = $('micNotice');
-  n.innerHTML = 'Could not access the microphone. The tuner only works when the page runs locally on your own computer. ' +
-    'Open a terminal in the folder with <code>index.html</code>, run <code>uvicorn app:app</code> (or <code>python -m http.server</code>) and go to <code>localhost:8000</code> in your browser. ' +
-    'Also check that the browser is allowed to use the microphone. Guess the note works without a microphone.';
+  n.textContent = 'Allow microphone access in your browser and use HTTPS or localhost. You can still play reference notes without the microphone.';
   n.hidden = false;
 }
 
@@ -86,6 +134,15 @@ function tick() {
   if (p) { mic.hist.push(p.freq); if (mic.hist.length > 5) mic.hist.shift(); mic.silent = 0; }
   else if (++mic.silent > 6) mic.hist = [];
   const f = mic.hist.length >= 2 ? median(mic.hist) : null;   // median of recent frames removes single wild readings
+  if (TU.mode === 'sing') {
+    const singing = p && now >= voice.muteUntil;
+    if (!singing) mic.hist = [];
+    voice.points.push(singing && f ? vocalPitch(freqToMidi(f),voice.target) : null);
+    if (voice.points.length > 100) voice.points.shift();
+    drawVoice();
+    renderReading(singing ? f : null);
+    return;
+  }
   if (TU.mode === 'hit') updateHit(f, dt);
   renderReading(f);
 }
@@ -112,6 +169,10 @@ function renderReading(f) {
     else msg = Math.abs(cents) <= 5 ? 'In tune' : cents < 0 ? 'Slightly flat, tighten the string' : 'Slightly sharp, loosen the string';
     if (TU.str === 'auto' && Math.abs(semis) < 1) msg = Math.abs(cents) <= 5 ? 'In tune' : cents < 0 ? 'Slightly flat' : 'Slightly sharp';
     markStrings(Math.abs(cents) <= 5 ? target : null);
+  } else if (TU.mode === 'sing') {
+    const reading = vocalPitch(midi,voice.target);
+    cents = reading.cents;
+    msg = reading.good ? 'On pitch' : cents < 0 ? 'Sing higher' : 'Sing lower';
   } else {
     if (!hit.target) { cents = (midi - nearest) * 100; msg = 'Press “New note” to get a note to hit.'; }
     else {
@@ -214,11 +275,13 @@ function guessTimeUp() {
 
 function renderTuner(sub = TU.mode) {
   TU.mode = sub;
+  $('singBox').hidden = sub !== 'sing';
+  if (sub === 'sing') { setupVoice(); drawVoice(); }
   $('rangeSel').value = TU.range;
   $('anyOct').checked = TU.anyOct; $('playTarget').checked = TU.playTarget;
   $('showName').checked = TU.showName; $('refA').checked = TU.ref;
   const m = TU.mode;
-  $('f-range').hidden = m === 'tune';
+  $('f-range').hidden = m === 'tune' || m === 'sing';
   $('f-anyoct').hidden = $('f-playtarget').hidden = $('f-showname').hidden = m !== 'hit';
   $('f-ref').hidden = m !== 'guess';
   $('micbar').hidden = $('tunerCard').hidden = m === 'guess';
@@ -235,6 +298,7 @@ function renderTuner(sub = TU.mode) {
 
   // target line above the big note
   let tgt = '';
+  if (m === 'sing') tgt = voice.target === null ? 'Nearest note' : 'Sing ' + midiLabel(voice.target);
   if (m === 'tune' && TU.str !== 'auto') tgt = `Tuning the ${midiLabel(TUNING[+TU.str])} string`;
   if (m === 'hit' && hit.target) tgt = TU.showName || hit.missed ? `Target ${midiLabel(hit.target)}` : 'Target hidden';
   $('tTarget').textContent = tgt;
@@ -273,8 +337,10 @@ function renderTuner(sub = TU.mode) {
 
 PAGES.tuner = {
   title: 'Tuner',
-  subs: ['tune', 'hit', 'guess'],
+  subs: ['tune', 'sing', 'hit', 'guess'],
   init() {
+    initVoice();
+    window.addEventListener('pagehide', () => { if (mic.pending) stopMic(); });
     drawGauge();
     $('rangeSel').addEventListener('change', e => { TU.range = e.target.value; save(); });
     $('anyOct').addEventListener('change', e => { TU.anyOct = e.target.checked; save(); renderTuner(); });
@@ -303,9 +369,12 @@ PAGES.tuner = {
     $('guessReplay').addEventListener('click', playGuess);
     $('guessAnswers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) answerGuess(+b.dataset.pc); });
   },
-  render(sub) { renderTuner(sub); renderReading(null); },
+  render(sub) {
+    if (sub === 'guess' && (mic.stream || mic.pending)) stopMic();
+    renderTuner(sub); renderReading(null);
+  },
   // The microphone stays on while you switch between the tuner exercises, and is turned off when you leave the tuner
-  leave(sub, changedPage) { if (changedPage && mic.stream) stopMic(); },
+  leave(sub, changedPage) { if (changedPage && (mic.pending || mic.stream)) stopMic(); },
   keys(e, sub) {
     const isN = e.key === 'n' || e.key === 'N', isR = e.key === 'r' || e.key === 'R';
     if (sub === 'hit' && isN) { e.preventDefault(); newHitTarget(); }

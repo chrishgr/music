@@ -9,7 +9,7 @@ const document = { querySelectorAll: () => [], getElementById(id) {
   return elements.get(id);
 }};
 const localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
-const code = ['theory','ui','pages/lessons','pages/home','pages/progressions','pages/jam'].map(name =>
+const code = ['theory','listening','ui','pages/lessons','pages/home','pages/progressions','pages/jam'].map(name =>
   readFileSync('static/' + name + '.js', 'utf8')).join('\n');
 runInNewContext(code + `
 let clock, played = [];
@@ -100,5 +100,34 @@ for (let bar = 0; bar < 4; bar++) {
 assert.ok(played.length > 0);
 stopAll();
 assert.equal(JAM.running,false);
+// Synthetic Blackman-windowed spectra, with weaker harmonics and two sample rates.
+function spectrum(notes, sr) {
+  const bins = new Float32Array(8192).fill(-110);
+  for (const n of notes) for (let h=1; h<=5; h++) {
+    const center = mtof(n)*h*16384/sr;
+    for (let i=Math.floor(center)-2; i<=Math.ceil(center)+2; i++) {
+      bins[i] = Math.max(bins[i], -24 - 20*Math.log10(h) - 5*(i-center)**2);
+    }
+  }
+  return guitarPeaks(bins,sr);
+}
+for (const sr of [44100,48000]) {
+  for (const chord of OPEN_CHORDS) {
+    const notes = chord.f.flatMap((f,i) => f<0 ? [] : [TUNING[i]+f]);
+    const peaks = spectrum(notes,sr);
+    assert.equal(heardChord(peaks),chord.id);
+  }
+  assert.equal(spectrum([],sr).length,0);
+  assert.deepEqual(spectrum([45],sr),[45]);
+  assert.deepEqual(spectrum([45,52],sr),[45,52]);
+  assert.equal(heardChord([45,52]),'');
+  assert.equal(heardChord(spectrum([48,52,55,59],sr)),'Cmaj7');
+}
+assert.equal(vocalPitch(60.19,60).good,true);
+assert.equal(vocalPitch(59.7,60).cents,-30);
+assert.equal(vocalPitch(72,60).good,false);
+assert.equal(vocalPitch(65.08,null).cents,8);
+jamPolyInput([45,52,60]);
+assert.match($('jamReading').textContent,/Possible Am/);
 `, { assert, document, window:{addEventListener(){}}, localStorage, Option: class {}, clearInterval, clearTimeout });
 console.log('Lesson checks passed');
