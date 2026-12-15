@@ -10,6 +10,7 @@ on:
       - 'caged-ear-trainer/index.html'
       - 'caged-ear-trainer/static/**'
       - 'caged-ear-trainer/verify_notes.mjs'
+      - 'caged-ear-trainer/verify_lessons.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -31,6 +32,9 @@ jobs:
       # The page loads static/theory.js; these checks run that same file, so a broken scale or chord is not published
       - name: Check the music theory
         run: node verify_notes.mjs
+        working-directory: caged-ear-trainer
+      - name: Check guitar lessons and play-along timing
+        run: node verify_lessons.mjs
         working-directory: caged-ear-trainer
       - name: Collect the site
         run: |

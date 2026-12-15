@@ -377,7 +377,7 @@ function midiMarks(p, tones) {
 // A chord box as in chord books: strings from low E (left) to high e (right), frets from the nut down.
 // When the grip sits higher than fret 5, the number of its first fret is written on the left.
 // anchors: notes ('string:fret') that stay in place across a progression, drawn with a dashed ring
-function chordBoxSvg(p, tones, anchors = new Set()) {
+function chordBoxSvg(p, tones, anchors = new Set(), fingers = null) {
   const SW = 16, FH = 20, LEFT = 18, TOPY = 24;
   const played = p.frets.filter(f => f >= 0), hi = Math.max(...played);
   const fretted = played.filter(f => f > 0);
@@ -394,6 +394,10 @@ function chordBoxSvg(p, tones, anchors = new Set()) {
     if (f < 0) { s += `<text class="cb-mark" x="${x}" y="${TOPY - 11}">×</text>`; return; }
     const t = tones.find(x => x.pc === (TUNING[st] + f) % 12);
     if (f === 0) s += `<circle class="cb-open ${t ? t.role : ''}" cx="${x}" cy="${TOPY - 11}" r="4.5"/>`;
+    else if (fingers) {
+      const y = TOPY + (f - start + 0.5) * FH;
+      s += `<g class="dot third"><circle cx="${x}" cy="${y}" r="7.5"/><text x="${x}" y="${y + 0.5}" font-size="10">${fingers[st]}</text></g>`;
+    }
     else s += dotSvg(x, TOPY + (f - start + 0.5) * FH, t, (t ? t.role : 'other') + (anchors.has(noteKey(st, f)) ? ' anchor' : ''), 7.5);
   });
   return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;

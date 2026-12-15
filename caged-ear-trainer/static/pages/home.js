@@ -21,8 +21,10 @@ const MAIN_HINT = {
 PAGES.home = {
   title: 'Home',
   init() {
+    initLessons();
     // The sound of the Play buttons stays as it is (piano unless changed at the top)
     onButton($('mainInst'), b => {
+      stopAll();
       state.mainInst = b.dataset.v;
       save(); applyMode(); PAGES.home.render();
     });
