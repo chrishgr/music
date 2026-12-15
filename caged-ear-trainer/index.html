@@ -427,7 +427,23 @@
         <option value="blues">12-bar blues</option><option value="vamp">One minor chord</option>
       </select></label>
       <label class="field">Exercise<select id="jamMode"><option value="solo">Free solo</option><option value="echo">Call &amp; response</option></select></label>
-      <label class="field">Fretboard<select id="jamArea"><option value="box">Pentatonic box</option><option value="all">Whole neck</option></select></label>
+      <label class="field">Fretboard<select id="jamArea"><option value="box">Four frets</option><option value="all">Whole neck</option></select></label>
+    </div>
+
+    <div class="note-box">
+    <div class="lessonControls">
+      <button id="jamMic" aria-pressed="false">Enable microphone</button>
+      <strong id="jamReading">Play one note at a time or tap the fretboard.</strong>
+    </div>
+    <p class="hint">Use headphones to keep the band out of the mic. Audio stays on this device. Rings show possible positions of the same pitch, not which string you played.</p>
+
+      <div class="lessonControls">
+        <button id="jamFollow" aria-pressed="false">Find my scale</button>
+        <button id="jamClear">Clear notes</button>
+        <label>Scale <select id="jamFamily"><option value="auto">Best fit</option><option value="penta">Pentatonic</option><option value="major">Major</option><option value="minor">Natural minor</option></select></label>
+      </div>
+      <p id="jamHistory">Choose Find my scale, then play or tap three different notes. Start on the note that feels like home.</p>
+      <div id="jamChoices" class="lessonControls"></div>
     </div>
     <div class="lessonPlayer">
       <div class="lessonControls">
@@ -441,13 +457,9 @@
       <div class="lessonHead"><strong id="jamCue"></strong><span id="jamTarget"></span></div>
       <div id="jamTask"></div>
     </div>
-    <div class="lessonControls">
-      <button id="jamMic" aria-pressed="false">Enable microphone</button>
-      <strong id="jamReading">Play one note at a time or tap the fretboard.</strong>
-    </div>
-    <p class="hint">Use headphones to keep the band out of the mic. Audio stays on this device. Rings show possible positions of the same pitch, not which string you played.</p>
     <h3 id="jamScale"></h3>
-    <div class="scroll"><svg class="neck" id="jamNeck" role="img" aria-label="Pentatonic scale and current chord targets"></svg></div>
+    <p id="jamTry"></p>
+    <div class="scroll"><svg class="neck" id="jamNeck" role="img" aria-label="Suggested scale and current chord targets"></svg></div>
     <p class="hint">Gold = scale notes in the current chord. White = other scale notes. Try a passing note outside the scale and resolve it by a half step.</p>
   </section>
   <!-- ============ PROGRESSIONS ============ -->

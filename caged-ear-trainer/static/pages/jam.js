@@ -1,8 +1,8 @@
 // Each backing bar is played twice in echo mode so the answer gets the same harmony.
-function jamPlan(track, pc) {
+function jamPlan(track, pc, selected) {
   const prog = track === 'vamp' ? {mode:'minor', chords:[['i','1','min']]} : PROGRESSIONS.find(p => p.id === track);
   const minor = prog.mode === 'minor' || track === 'blues';
-  const scale = SCALES.find(s => s.id === (minor ? 'minpenta' : 'majpenta'));
+  const scale = SCALES.find(s => s.id === (selected || (minor ? 'minpenta' : 'majpenta')));
   const root = keyName(pc, minor ? 'minor' : 'major');
   const tones = tonesOf(root, scale.iv).map(t => ({...t, label:t.name}));
   // The relative minor tonic on the low E string anchors the first box.
@@ -48,6 +48,83 @@ const JAM = {running:false, turn:0, beat:0, answer:false, heard:null};
 const jamEcho = () => $('jamMode').value === 'echo';
 const jamBar = () => JAM.plan.bars[JAM.turn % JAM.plan.bars.length];
 
+// Score distinct pitch classes, using the first note as a tonic hint.
+// Prefer a smaller scale only when it explains as many notes.
+function jamMatches(notes, family) {
+  const found = [];
+  for (const id of ['minpenta','majpenta','major','minor']) {
+    if (family !== 'auto' && !(family === 'penta' ? id.endsWith('penta') : family === id)) continue;
+    const scale = SCALES.find(s => s.id === id);
+    for (let pc = 0; pc < 12; pc++) {
+      const pcs = scale.iv.map(iv => (pc + IV[iv][0]) % 12);
+      const hits = notes.filter(n => pcs.includes(n)).length;
+      const score = hits * 10 + (pc === notes[0] ? 3 : notes.includes(pc) ? 1 : 0) - pcs.length * 0.4;
+      found.push({pc,id,hits,score,title:noteName(scaleRootName(pc,scale.iv)) + ' ' + scale.name.toLowerCase()});
+    }
+  }
+  return found.sort((a,b) => b.score-a.score).slice(0,4);
+}
+
+function jamListen(active) {
+  JAM.follow = active;
+  $('jamFollow').textContent = active ? 'Lock scale' : 'Find my scale';
+  $('jamFollow').setAttribute('aria-pressed', String(active));
+}
+function jamSuggest() {
+  const notes = JAM.notes;
+  const ready = notes.length >= 3;
+  JAM.matches = ready ? jamMatches(notes,$('jamFamily').value) : [];
+  $('jamHistory').textContent = (notes.length ? 'Heard: ' + notes.map(pc => noteName(ROOTS[pc])).join(' · ') + '. ' : '') +
+    (ready ? 'First note favoured as tonic. Fractions show matching notes. Select a scale to lock it.' :
+    'Play or tap ' + (3-notes.length) + ' more distinct notes. Start on your home note.');
+  $('jamChoices').innerHTML = JAM.matches.map((m,i) =>
+    `<button data-match="${i}" aria-pressed="${i===0}">${m.title} · ${m.hits}/${notes.length}</button>`).join('');
+  if (ready) jamChoose(0);
+}
+function jamChoose(i) {
+  const match = JAM.matches[i];
+  if (!match) return;
+  stopAll();
+  JAM.scale = match.id;
+  state.root = ROOTS[match.pc];
+  renderRootPickers();
+  $('jamTrack').value = match.id.startsWith('min') ? 'minorpop' : 'pop';
+  for (const b of $('jamChoices').children) b.setAttribute('aria-pressed', +b.dataset.match === i);
+  PAGES.jam.render();
+}
+function jamInput(m) {
+  jamFeedback(m);
+  if (!JAM.follow || m === null || JAM.notes.includes(m%12)) return;
+  JAM.notes.push(m%12);
+  jamSuggest();
+}
+function initJamFinder() {
+  JAM.notes = [];
+  $('jamFollow').onclick = () => {
+    if (JAM.follow) return jamListen(false);
+    stopAll();
+    jamListen(true);
+    $('jamArea').value = 'all';
+    JAM.notes = [];
+    jamSuggest(); drawJam();
+  };
+  $('jamClear').onclick = () => {
+    JAM.notes = [];
+    jamFeedback(null);
+    jamSuggest();
+    drawJam();
+    if (!JAM.follow) $('jamHistory').textContent = 'Choose Find my scale to listen again.';
+  };
+  $('jamChoices').onclick = e => {
+    const b = e.target.closest('button');
+    if (b) { jamListen(false); jamChoose(+b.dataset.match); }
+  };
+  $('jamFamily').onchange = () => {
+    if (JAM.notes.length >= 3) jamSuggest();
+    else if (!JAM.follow) $('jamFollow').click();
+  };
+}
+
 function jamFeedback(m) {
   JAM.heard = m;
   const layer = $('jamNeck').querySelector('.flash-layer');
@@ -86,6 +163,8 @@ function drawJam() {
   $('jamTask').textContent = jamEcho() ? 'Listen for one bar, then copy or vary it: ' +
     jamPhrase(plan,bar,JAM.turn).map(d => d.item.name + ' (string ' + (6-d.st) + ', fret ' + d.f + ')').join(' → ') :
     'Four clicks to start. Play on beats 1 and 2, then leave space. Next time, change just the last note.';
+  const fresh = plan.tones.filter(t => !JAM.notes.includes(t.pc));
+  $('jamTry').textContent = fresh.length ? 'Try next: ' + fresh.map(t => t.name).join(' · ') : 'Try a new rhythm on the gold notes.';
   jamFeedback(JAM.heard);
   jamCue();
 }
@@ -97,6 +176,7 @@ function jamCue() {
 
 function startJam() {
   stopAll();
+  jamListen(false);
   JAM.running = true;
   $('jamPlay').textContent = 'Stop jam';
   const plan = JAM.plan, echo = jamEcho();
@@ -154,7 +234,7 @@ async function toggleJamMic() {
       analyser.getFloatTimeDomainData(samples);
       const pitch = signalLevel(samples) > 0.008 && detectPitch(samples,c.sampleRate);
       const m = pitch ? Math.round(freqToMidi(pitch.freq)) : null;
-      if (m === previous && m !== JAM.heard) jamFeedback(m);
+      if (m === previous && m !== JAM.heard) jamInput(m);
       previous = m;
     },65);
     stream.getAudioTracks()[0].onended = () => { if (JAM.request === token) closeJamMic(); };
@@ -171,10 +251,15 @@ async function toggleJamMic() {
 PAGES.jam = {
   title:'Jam',
   init() {
+    initJamFinder();
     $('jamPlay').onclick = () => JAM.running ? stopAll() : startJam();
     $('jamMic').onclick = toggleJamMic;
     $('jamTempo').oninput = e => { $('jamBpm').value = e.target.value + ' bpm'; };
-    $('jamTrack').onchange = $('jamMode').onchange = () => { stopAll(); this.render(); };
+    $('jamTrack').onchange = () => {
+      stopAll(); jamListen(false); JAM.scale = null;
+      $('jamClear').click(); this.render();
+    };
+    $('jamMode').onchange = () => { stopAll(); this.render(); };
     $('jamArea').onchange = drawJam;
     window.addEventListener('pagehide', () => { if (JAM.request) closeJamMic(); });
     STOP_HOOKS.push(() => {
@@ -185,9 +270,10 @@ PAGES.jam = {
     });
   },
   render() {
-    JAM.plan = jamPlan($('jamTrack').value,rootPc());
+    JAM.plan = jamPlan($('jamTrack').value,rootPc(),JAM.scale);
     drawJam();
   },
-  onNeck(k,m) { jamFeedback(m); },
-  leave() { closeJamMic(); }
+  onNeck(k,m) { jamInput(m); },
+  onRoot() { jamListen(false); $('jamClear').click(); },
+  leave() { jamListen(false); closeJamMic(); }
 };

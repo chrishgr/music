@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const elements = new Map(), storage = new Map();
 const document = { querySelectorAll: () => [], getElementById(id) {
-  if (!elements.has(id)) elements.set(id, { children: [], replaceChildren() {} });
+  if (!elements.has(id)) elements.set(id, { children: [], setAttribute(){}, replaceChildren() {} });
   return elements.get(id);
 }};
 const localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
@@ -72,6 +72,23 @@ const calls = [];
 playAt = m => calls.push(m);
 PAGES.jam.init();
 PAGES.jam.render();
+$('jamFamily').value = 'auto';
+$('jamFollow').onclick();
+[45,57,60,64].forEach(jamInput);
+assert.equal(JAM.notes.length,3);
+assert.equal(JAM.scale,'minpenta');
+assert.equal(rootPc(),9);
+jamInput(65);
+assert.equal(JAM.scale,'minor');
+assert.equal(JAM.plan.tones.length,7);
+assert.equal(jamMatches([0,4,7,11],'major')[0].pc,0);
+assert.equal(jamMatches([0,4,7],'penta')[0].id,'majpenta');
+for (const id of ['minor','major']) {
+  for (let pc=0; pc<12; pc++) {
+    const plan = jamPlan(id==='minor' ? 'minorpop' : 'pop',pc,id);
+    for (const b of plan.bars) assert.ok(jamPhrase(plan,b,1).every(Boolean));
+  }
+}
 startJam();
 for (let bar = 0; bar < 4; bar++) {
   calls.length = 0;
