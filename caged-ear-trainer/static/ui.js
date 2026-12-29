@@ -615,7 +615,7 @@ function route() {
   state.page = page;
   save();
   for (const id of Object.keys(PAGES)) $('page-' + id).hidden = id !== page;
-  $$('#nav a, #toolNav a').forEach(a => { if (a.dataset.page === page || (a.dataset.group === 'tools' && TOOL_PAGES.includes(page))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('#nav a, #toolNav a').forEach(a => { if (a.dataset.page === (page === 'hum' ? 'songs' : page) || (a.dataset.group === 'tools' && TOOL_PAGES.includes(page))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const el = $('page-' + page);
   $('toolNav').hidden = !TOOL_PAGES.includes(page) || page === 'tools';
   const tool = $('toolNav').querySelector('[aria-current]');

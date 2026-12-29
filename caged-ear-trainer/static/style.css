@@ -922,3 +922,49 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em;
 @media (max-width: 480px) { .comp-grid .wide { display: none; } .comp-grid .narrow { display: grid; } .comp-grid { grid-template-columns: 3em repeat(var(--cols), minmax(0, 1fr)); gap: 2px; } .comp-grid span { font-size: 0.8125rem; } .moves li { grid-template-columns: 120px minmax(0, 1fr); } .gauge span { font-size: 0.8125rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 @media (max-width: 380px) { .run-top { flex-wrap: wrap; } .beads { margin-left: 0; } }
+
+/* Hum a tune, and a tune on the staff */
+.hum-stage { display: grid; gap: 14px; justify-items: start; padding: clamp(18px, 4vw, 30px); border-radius: 18px; background: var(--stage); color: #fff; margin-top: 18px; }
+.hum-stage p { max-width: 62ch; }
+.hum-stage .primary { background: #fff; color: #1c2790; }
+.hum-stage progress { width: min(100%, 420px); accent-color: var(--pink); }
+.hum-stage.live { justify-items: stretch; }
+.hum-stage.live .primary { justify-self: start; }
+.hum-stage .hum-now { max-width: none; display: flex; justify-content: space-between; align-items: baseline; min-height: 3.2rem; }
+.hum-now b { font-family: var(--display); font-size: 2.6rem; line-height: 1.1; }
+.hum-line { width: 100%; height: 120px; background: var(--stage-deep); border-radius: 12px; }
+.hum-line circle { fill: var(--pink); }
+.hum-level { height: 6px; border-radius: 3px; background: var(--stage-deep); overflow: hidden; }
+.hum-level i { display: block; height: 100%; width: 0; background: #fff; }
+.hum-file { cursor: pointer; }
+.hum-file span { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.hum-file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.hum-file:focus-within span { outline: 2px solid #fff; outline-offset: 3px; }
+.hum-trouble { font-weight: 700; color: var(--pink); }
+.hum-result { display: grid; gap: 18px; margin-top: 26px; scroll-margin-top: 80px; min-width: 0; }
+.hum-tools { display: grid; gap: 10px; min-height: 108px; align-content: start; }
+.hum-tools button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.hum-tools small { color: var(--muted); font-weight: 400; }
+.hum-more summary { cursor: pointer; padding: 10px 0; }
+.hum-save { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.hum-save .field { flex: 0 1 320px; }
+.tune-wrap { min-width: 0; overflow-x: auto; }
+.tune-staff .st-rest { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tune-staff .tn { color: var(--ink); }
+.tn-hit { fill: transparent; }
+.tn-head, .tn-dot, .tn-beam { fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
+.tn-beam, .tn-dot { stroke: none; }
+.tn-head.open { fill: var(--bg); stroke-width: 2.2; }
+.tn-stem, .tn-tie { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.tn-name { fill: var(--muted); font: 700 13px var(--body); }
+.tn[data-n]:has(.tn-hit), .tn-ch[role="button"] { cursor: pointer; }
+.tn:hover .tn-hit { fill: var(--accent-soft); }
+.tn.pick { color: var(--accent); }
+.tn.pick .tn-hit { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.tn.pick .tn-name { fill: var(--accent); }
+.tn.now { color: var(--good); }
+.tn-ch rect { fill: var(--surface); stroke: var(--line); }
+.tn-ch text { fill: var(--ink); font: 700 15px var(--display); }
+.tn-ch.pick rect { fill: var(--accent); }
+.tn-ch.pick text { fill: var(--accent-ink); }
+.tn:focus-visible, .tn-ch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }

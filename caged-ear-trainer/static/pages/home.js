@@ -51,7 +51,7 @@ function homeToday() {
 function homeRow() {
   const due = songsDue(), left = lessonsLeft()[0], last = songById(state.songId);
   return `<section class="home-box"><h3>Songs</h3>${due.length ? `<p>Ready to be repeated, so you do not forget them:</p><ul class="plain">${due.slice(0, 4).map(x => `<li><a class="more" href="#/songs/${x.song.id}">${esc(x.song.title)}</a></li>`).join('')}</ul>`
-      : `<p>See how a song is built, play it with the chart, and learn it by heart.</p>${last ? `<ul class="plain"><li><a class="more" href="#/songs/${last.id}">${esc(last.title)}</a></li></ul>` : ''}`}<a class="ghost btn" href="#/songs/new">Add a song</a></section>
+      : `<p>See how a song is built, play it with the chart, and learn it by heart.</p>${last ? `<ul class="plain"><li><a class="more" href="#/songs/${last.id}">${esc(last.title)}</a></li></ul>` : ''}`}<div class="btns"><a class="ghost btn" href="#/songs/new">Add a song</a><a class="ghost btn" href="#/hum">Hum a tune</a></div></section>
     <section class="home-box"><h3>${left ? 'Next lesson' : 'Lessons'}</h3>${left ? `<p><b>${left.title}</b><br>${left.text}</p><a class="ghost btn" href="#/learn/${left.id}">Open the lesson</a>` : '<p>You have been through them all.</p><a class="ghost btn" href="#/learn/all">See them again</a>'}</section>
     <section class="home-box"><h3>Your week</h3><div id="homeWeek"><p class="soft">Nothing practised yet this week.</p></div><a class="ghost btn" href="#/profile/log">Open the log</a></section>`;
 }
