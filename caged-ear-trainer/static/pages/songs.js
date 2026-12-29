@@ -236,16 +236,23 @@ function quizHtml(S) {
   }
   const q = Z.qs[Z.i];
   return `<div class="run"><div class="run-top"><button class="run-x" id="sgQuizEnd">End the test</button><p class="run-name">${Z.i + 1} of ${Z.qs.length}</p></div>
-    <div class="run-ask"><h2>${q.kind === 'form' ? q.title : esc(q.title)}</h2><p class="run-where">${q.kind === 'chords' ? `${keyText(S.key)}. Tap the chords in order${useGuitar() ? ', or play them' : ', or play them on a MIDI keyboard'}.` : ''}</p></div>
+    <div class="run-ask"><h2>${q.kind === 'form' ? q.title : esc(q.title)}</h2><p class="run-where">${q.kind === 'chords' ? `${keyText(S.key)}. Tap or type the chords in order${useGuitar() ? ', or play them' : ', or play them on a MIDI keyboard'}.` : ''}</p></div>
     <div class="slots">${q.answer.map((a, i) => {
       const has = i < Z.picks.length, ok = has && Z.picks[i] === a, o = has ? q.options.find(x => x.id === Z.picks[i]) : null;
       return `<span class="slot${has ? ' has' : ''}${Z.checked ? (ok ? ' ok' : ' no') : ''}" style="${o ? hueStyle(o.hue) : ''}"><b>${has ? Z.picks[i] : '&nbsp;'}</b>${Z.checked && !ok ? `<small>${a}</small>` : ''}</span>`;
     }).join('')}${!Z.checked && Z.picks.length ? '<button class="slot-back" id="sgUndo">Undo</button>' : ''}</div>
     ${q.kind === 'form' ? `<div class="picks">${q.options.map((o, i) => `<button class="pick" data-o="${i}"><b>${o.label}</b></button>`).join('')}</div>` : chimesHtml(q.options)}
+    <p class="typed" id="sgTyped" aria-live="polite" hidden></p>
     <div class="run-fb" aria-live="polite">${Z.checked ? `<p class="verdict ${Z.done[Z.i].right === q.answer.length ? 'good' : 'bad'}">${Z.done[Z.i].right} of ${q.answer.length} right</p>` : ''}<p id="sgHeard"></p></div>
     <div class="run-btns">${Z.checked ? `<button class="primary" id="sgNext">${Z.i === Z.qs.length - 1 ? 'See the result' : 'Next part'}</button>` : `<button class="primary" id="sgCheck"${Z.picks.length === q.answer.length ? '' : ' disabled'}>Check</button>`}
       ${q.kind === 'chords' ? '<button class="ghost" id="sgHear">Hear this part</button>' : ''}${q.kind === 'chords' && useGuitar() && !Z.checked ? `<button class="ghost" id="sgMic" aria-pressed="${!!SG.mic}">${SG.mic ? 'Stop listening' : 'Answer with my guitar'}</button>` : ''}</div></div>`;
 }
+const sgTyper = makeTyper({
+  box: 'sgTyped',
+  opts: () => { const Z = SG.quiz, q = Z && Z.qs[Z.i]; return q && !Z.checked ? typedOptions(q.options) : null; },
+  many: () => true,
+  pick(i) { const o = SG.quiz.qs[SG.quiz.i].options[i]; if (o.chord) { stopAll(); playEvents(chordSound([o.chord], 1.1)); } quizPick(o.id); }
+});
 function quizPick(id) {
   const Z = SG.quiz, q = Z && Z.qs[Z.i];
   if (!q || Z.checked || Z.picks.length >= q.answer.length) return false;
@@ -392,11 +399,11 @@ PAGES.songs = {
       if (b.id === 'sgCopy') { const id = newSongId(); songStore.data.songs.unshift({ id, title: S.song.title.slice(0, 73) + ' (copy)', chart: S.song.chart, bpm: S.bpm, beats: S.beats }); songStore.write(); SG.draft = null; return go('songs', id + '-edit'); }
       if (b.closest('#sgTabs')) { stopAll(); stopSongMic(); SG.tab = b.dataset.v; SG.quiz = null; SG.pick = null; return renderSong(); }
       if (b.id === 'sgPlay') return SG.running ? stopAll() : playSong(S);
-      if (b.id === 'sgQuiz') { stopAll(); SG.quiz = makeQuiz(S); drawTab(); window.scrollTo(0, 0); return; }
+      if (b.id === 'sgQuiz') { stopAll(); SG.quiz = makeQuiz(S); sgTyper.reset(); drawTab(); window.scrollTo(0, 0); return; }
       if (b.id === 'sgQuizEnd') { stopAll(); stopSongMic(); SG.quiz = null; return drawTab(); }
       if (b.id === 'sgUndo') { SG.quiz.picks.pop(); return drawTab(); }
       if (b.id === 'sgCheck') return quizCheck(S);
-      if (b.id === 'sgNext') { stopAll(); SG.quiz.i++; SG.quiz.picks = []; SG.quiz.checked = false; return drawTab(); }
+      if (b.id === 'sgNext') { stopAll(); sgTyper.reset(); SG.quiz.i++; SG.quiz.picks = []; SG.quiz.checked = false; return drawTab(); }
       if (b.id === 'sgHear') { stopAll(); return playEvents(chordSound(SG.quiz.qs[SG.quiz.i].chords, 0.95)); }
       if (b.id === 'sgMic') { stopAll(); if (SG.mic) { stopSongMic(); drawTab(); } else startSongMic(); return; }
       if (b.dataset.o !== undefined && SG.quiz) { const o = SG.quiz.qs[SG.quiz.i].options[+b.dataset.o]; if (o.chord) { stopAll(); playEvents(chordSound([o.chord], 1.1)); } return void quizPick(o.id); }
@@ -428,5 +435,13 @@ PAGES.songs = {
     const pcs = new Set([...held].map(x => x % 12)), o = q.options.find(x => { const w = chordPcs(x.chord); return w.length === pcs.size && w.every(p => pcs.has(p)); });
     if (o) quizPick(o.id);
   },
-  keys(e, sub, onBtn) { if (e.key === ' ' && !onBtn && $('sgPlay')) { e.preventDefault(); $('sgPlay').click(); } }
+  keys(e, sub, onBtn) {
+    if (SG.quiz) {
+      if (sgTyper.key(e)) { e.preventDefault(); return; }
+      if (/^[1-9]$/.test(e.key)) { const b = $('sgBox').querySelector(`[data-o="${e.key - 1}"]`); if (b) { e.preventDefault(); b.click(); } return; }
+      if (e.key === 'Backspace' && $('sgUndo')) { e.preventDefault(); $('sgUndo').click(); return; }
+      if (e.key === 'Enter' && !onBtn) { const b = $('sgNext') || $('sgCheck'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
+    }
+    if (e.key === ' ' && !onBtn && $('sgPlay')) { e.preventDefault(); $('sgPlay').click(); }
+  }
 };

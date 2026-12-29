@@ -125,6 +125,7 @@ function nextTask() {
   R.q = nextQuestion(mem(), B.ex, B.level, { prev, own: B.level === 'custom' ? R.own || ownOf(B.ex) : null });
   R.keyIsNew = !prev || !prev.key || !R.q.key || prev.key.root !== R.q.key.root || prev.key.mode !== R.q.key.mode;
   Object.assign(R, { answered: false, ok: false, given: null, picks: [], taps: new Set(), errors: 0, msg: '' });
+  prTyper.reset();
   renderRun();
   hearQuestion();
   if (R.q.mode === 'sing') startSing();
@@ -134,7 +135,7 @@ function nextTask() {
 function hearQuestion(withLead = null) {
   const q = R.q;
   if (!q) return;
-  clearTimeout(R.wait); stopAll();
+  stay(); stopAll();
   const lead = q.lead && q.lead.length && (withLead !== null ? withLead : !state.skipLead && (R.keyIsNew || !R.heard));
   R.heard = true;
   let at = 0;
@@ -158,6 +159,7 @@ function settle(ok, given, text) {
   if (!q || R.answered) return;
   stopSing();
   Object.assign(R, { answered: true, ok, given });
+  prTyper.reset();
   R.marks.push(ok);
   R.log.push({ q, ok, text });
   const d = practiceData();
@@ -165,15 +167,28 @@ function settle(ok, given, text) {
   savePractice();
   logAttempt(q.ex, q.item.slice(0, 80), String(text || '').slice(0, 80) || null, ok);
   R.i++;
-  prTimer.answered(ok);
   renderRun();
-  const sec = hearAnswer();
-  if (ok && state.autoNext && !prTimerOn()) R.wait = setTimeout(() => { if (R.on && R.answered) nextTask(); }, Math.max(1.3, sec + 0.5) * 1000);
+  R.look = lookSeconds(state.lookTime, $('prFeedback').textContent, hearAnswer());
+  prTimer.answered(ok);
+  // Without the timer a wrong answer stays until Next, however long that takes
+  if (!ok || R.look === Infinity || prTimerOn()) return;
+  R.wait = setTimeout(() => { if (R.on && R.answered) nextTask(); }, R.look * 1000);
+  const next = $('prButtons').querySelector('.primary');
+  next.style.setProperty('--look', R.look + 's');
+  next.classList.add('counting');
+}
+// Whoever listens again, compares or plays on after an answer is not finished with it, so it stays until Next
+function stay() {
+  clearTimeout(R.wait);
+  if (!R.answered) return;
+  prTimer.cancel();
+  const b = $('prButtons').querySelector('.counting');
+  if (b) b.classList.remove('counting');
 }
 function choose(i) {
   const q = R.q, o = q && q.options && q.options[i];
   if (!o) return;
-  if (R.answered) { clearTimeout(R.wait); if (o.play) { stopAll(); playEvents(o.play); } return; }
+  if (R.answered) { stay(); if (o.play) { stopAll(); playEvents(o.play); } return; }
   if (q.mode === 'choice') return settle(String(o.id) === String(q.answer), o.id, labelFor(q, o.id));
   if (q.mode === 'sequence' && R.picks.length < q.answer.length) {
     R.picks.push(o.id);
@@ -308,6 +323,25 @@ function renderAnswers() {
   if (q.options.every(o => o.hue !== null && o.hue !== undefined)) { box.innerHTML = chimesHtml(q.options, { cls }); return; }
   box.innerHTML = `<div class="picks${q.options.some(o => o.cells) ? ' bars' : ''}${q.options.length > 6 ? ' many' : ''}">${q.options.map((o, i) => `<button class="pick ${cls(o)}" data-o="${i}"${o.cells ? ` aria-label="${o.cells.map(c => CELL_WORDS[c]).join(', ')}"` : ''}>${o.cells ? rhythmSvg(o.cells) : `<b>${o.label}</b>`}${o.sub && !(o.hideSub && !R.answered) && !(q.ex === 'chord' && !R.answered) ? `<small>${o.sub}</small>` : ''}</button>`).join('')}</div>`;
 }
+// Notes, chords and numbers can be typed too. Places on the neck cannot, since one name has many places.
+const prTyper = makeTyper({
+  box: 'prTyped',
+  opts: () => { const q = R.q; return !q || R.answered && q.mode !== 'choice' ? null : q.mode === 'keyset' || q.mode === 'echo' ? typedNotes() : typedOptions(q.options); },
+  many: () => R.q.mode !== 'choice',
+  pick(v) {
+    const q = R.q;
+    if (q.options) return choose(v);
+    if (q.mode === 'echo') {
+      const near = q.view.first, m = near + mod(v - near + 6, 12) - 6;
+      play(m, 0, state.inst);
+      return echoNote(m);
+    }
+    const last = Math.max(59, ...R.taps), m = last + 1 + mod(v - last - 1, 12);   // upwards from middle C, as a chord is built
+    if ([...R.taps].some(x => x % 12 === v) || m > 88) return;
+    play(m, 0, 'piano', '*');
+    R.taps.add(m); renderRun();
+  }
+});
 function renderRun() {
   const q = R.q, B = block_(), x = practiceById(B.ex);
   $('prName').textContent = (R.blocks.length > 1 ? `${R.b + 1} of ${R.blocks.length}: ` : '') + x.name;
@@ -327,8 +361,10 @@ function renderRun() {
        ${q.play.length ? `<button class="ghost" data-act="again">Play again</button>` : ''}${q.lead && q.lead.length ? '<button class="ghost" data-act="key">Hear the key</button>' : ''}
        <button class="ghost" data-act="show">Show me</button>`;
   $('f-prLead').hidden = !(q.lead && q.lead.length);
-  const n = q.options ? Math.min(9, q.options.length) : 0;
-  $('prKeys').innerHTML = `${n ? `<kbd>1</kbd> to <kbd>${n}</kbd> answer &nbsp; ` : ''}<kbd>R</kbd> play again &nbsp; <kbd>Enter</kbd> ${R.answered ? 'next' : 'check'}${q.mode === 'keyset' || q.mode === 'echo' ? ` &nbsp; ${MIDI.state === 'on' && MIDI.inputs.length ? 'Your MIDI keyboard answers here.' : '<button class="linkbtn" data-midi>Answer from a MIDI keyboard</button>'}` : ''}`;
+  prTyper.draw();
+  const typed = prTyper.opts(), byNumber = typed && !/^[a-h]/.test(typed[0].names[0]);
+  const n = q.options && !byNumber ? Math.min(9, q.options.length) : 0;
+  $('prKeys').innerHTML = `${typed && !R.answered ? (byNumber ? `type the number, <kbd>${esc(state.keySharp)}</kbd> ♯, <kbd>${esc(state.keyFlat)}</kbd> ♭ &nbsp; ` : typeHint()) : ''}${n ? `<kbd>1</kbd> to <kbd>${n}</kbd> answer &nbsp; ` : ''}<kbd>R</kbd> play again &nbsp; <kbd>Enter</kbd> ${R.answered ? 'next' : 'check'}${q.mode === 'keyset' || q.mode === 'echo' ? ` &nbsp; ${MIDI.state === 'on' && MIDI.inputs.length ? 'Your MIDI keyboard answers here.' : '<button class="linkbtn" data-midi>Answer from a MIDI keyboard</button>'}` : ''}`;
 }
 
 /* ---------- After the round ---------- */
@@ -353,7 +389,7 @@ function renderSummary_() {
 /* ================= TIMER ================= */
 const prTimer = makeTimer({
   prefix: 'pr', page: 'practice', key: () => 'practice',
-  waiting: () => !!R.q && !R.answered, timeUp: () => { settle(false, null, 'Time ran out'); return false; }, next: () => { if (R.on) nextTask(); }
+  waiting: () => !!R.q && !R.answered, timeUp: () => { settle(false, null, 'Time ran out'); return false; }, next: () => { if (R.on) nextTask(); }, look: () => R.look
 });
 const prTimerOn = () => timerSetting('practice').on;
 
@@ -370,8 +406,9 @@ PAGES.practice = {
   subs: ['all', 'today', ...PRACTICE.map(x => x.id)],
   init() {
     prTimer.bind();
-    $('prAuto').checked = state.autoNext; $('prLead').checked = state.skipLead;
-    $('prAuto').onchange = e => { state.autoNext = e.target.checked; save(); if (!state.autoNext) clearTimeout(R.wait); };
+    $('prLook').value = state.lookTime; $('prLead').checked = state.skipLead;
+    $('prLook').onfocus = stay;   // the question does not change while a time is being chosen
+    $('prLook').onchange = e => { state.lookTime = e.target.value; save(); };
     $('prLead').onchange = e => { state.skipLead = e.target.checked; save(); };
     $('prList').addEventListener('click', e => {
       const id = current.sub, own = e.target.closest('[data-own]'), b = e.target.closest('button');
@@ -390,7 +427,7 @@ PAGES.practice = {
       if (b.dataset.o !== undefined) return choose(+b.dataset.o);
       if (b.dataset.back !== undefined) { R.picks.pop(); return renderRun(); }
       if (b.dataset.midi !== undefined) return connectMidi().then(() => { if (R.q) renderRun(); });
-      if (b.dataset.c !== undefined && R.q.view && R.q.view.chords) { clearTimeout(R.wait); stopAll(); return playEvents(chordSound([R.q.view.chords[+b.dataset.c]], 1.4)); }
+      if (b.dataset.c !== undefined && R.q.view && R.q.view.chords) { stay(); stopAll(); return playEvents(chordSound([R.q.view.chords[+b.dataset.c]], 1.4)); }
       act(b.dataset.act);
     });
     $('prDone').addEventListener('click', e => {
@@ -430,12 +467,17 @@ PAGES.practice = {
   onMidi(m, held, down) {
     const q = R.q;
     if (!R.on || !q || !down) return;
-    if (R.answered) { clearTimeout(R.wait); return; }   // playing on after an answer keeps the question open
+    if (R.answered) { stay(); return; }   // playing on after an answer keeps the question open
     if (q.mode === 'echo') return echoNote(m);
     if (q.mode === 'keyset' && new Set([...held].map(x => x % 12)).size >= q.answer.length) { R.taps = new Set(held); checkKeys([...held]); }
   },
   keys(e, sub, onButton_) {
     if (!R.on || !R.q) return;
+    if (!(R.answered && e.key === 'Enter') && prTyper.key(e)) {
+      e.preventDefault();
+      if (e.key === 'Enter' && !prTyper.buf && !R.answered && R.q.mode === 'keyset') checkAnswer();
+      return;
+    }
     const k = e.key.toLowerCase();
     if (/^[0-9]$/.test(k)) { e.preventDefault(); return choose(k === '0' ? 9 : +k - 1); }
     if (k === 'r') { e.preventDefault(); return act(R.answered ? 'after' : 'again'); }
@@ -447,7 +489,7 @@ PAGES.practice = {
 };
 function act(what) {
   if (what === 'next') nextTask();
-  else if (what === 'after') { clearTimeout(R.wait); hearAnswer(); }
+  else if (what === 'after') { stay(); hearAnswer(); }
   else if (what === 'check') checkAnswer();
   else if (what === 'again') hearQuestion(false);
   else if (what === 'key') hearQuestion(true);

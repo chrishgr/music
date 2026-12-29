@@ -654,7 +654,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .own .btns { align-items: center; }
 
 /* A round: everything happens on one coloured stage */
-.run { background: var(--stage); color: #fff; border-radius: 22px; padding: clamp(16px, 3vw, 32px); display: grid; gap: 18px; min-height: 420px; align-content: start; }
+.run { background: var(--stage); color: #fff; border-radius: 22px; padding: clamp(16px, 3vw, 32px); display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); min-height: 420px; align-content: start; }
 .run-top { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .run-x { background: rgba(255, 255, 255, 0.14); border: 0; color: #fff; border-radius: 10px; min-height: 44px; padding: 0 14px; font-weight: 700; }
 .run-x:hover { background: rgba(255, 255, 255, 0.24); }
@@ -718,8 +718,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .run-btns .ghost:hover { border-color: #fff; }
 .run :focus-visible, .hero :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .run h2:focus-visible, .done h2:focus-visible { outline: none; }
-.run-set { display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; }
+.typed { font-size: 1rem; } .typed b { font-family: var(--display); font-size: 1.5rem; margin-right: 6px; }
+.typed kbd { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; font-family: inherit; }
+.acc-keys { display: flex; flex-wrap: wrap; gap: 8px 18px; } .acc-keys label { display: inline-flex; align-items: center; } .settings .acc-keys input { width: 48px; min-height: 44px; margin-left: 6px; text-align: center; font-size: 1.1rem; }
+.run-set { padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; }
 .run-set .check { min-height: 44px; }
+.run-set .look { flex-wrap: wrap; } .run-set .look select { width: auto; max-width: 100%; }
+.run-btns .counting { position: relative; overflow: hidden; }
+.run-btns .counting::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: var(--pink); transform-origin: left; animation: look var(--look) linear forwards; }
+@keyframes look { to { transform: scaleX(0); } }
 .sing { display: grid; gap: 10px; max-width: 480px; }
 .sing .hold { height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.2); max-width: none; }
 .sing .hold i { background: #fff; transition: width 0.08s linear; }
@@ -874,3 +881,4 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em;
   .run-btns > * { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+@media (max-width: 380px) { .run-top { flex-wrap: wrap; } .beads { margin-left: 0; } }

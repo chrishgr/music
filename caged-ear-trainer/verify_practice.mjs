@@ -7,13 +7,49 @@ import assert from 'node:assert/strict';
 const src = ['theory', 'harmony', 'exercises'].map(f => readFileSync(new URL(`./static/${f}.js`, import.meta.url), 'utf8')).join('\n');
 const H = new Function(`${src}
   return { parseChord, symbolOf, chordPcs, gripFor, positionMidis, parseChart, chordsOf, findKey, keyText, roman, explain, songPatterns, transposeChord, hiddenAt, nextReview, HIDE_STEPS,
-    SONG_LIBRARY, PROGS, loopChords, knownProg, capoChoices, PRACTICE, AREAS, nextQuestion, remember, newMemory, levelState, currentLevel, mostMixed, dayPlan, practiceById, rhythmHits, spell, naming,
+    SONG_LIBRARY, PROGS, loopChords, knownProg, capoChoices, PRACTICE, AREAS, nextQuestion, remember, newMemory, levelState, currentLevel, mostMixed, dayPlan, practiceById, rhythmHits, spell, naming, lookSeconds, typedNames, typedNotes, typeKey, typedPick,
     CHORDS, CHART_CHORDS, MINOR_ROOTS, ROOTS, pcOf, TUNING, PATHS, chordType };`)();
 let n = 0;
 const eq = (a, b, what) => { n++; assert.deepEqual(a, b, what); };
 const ok = (a, what) => { n++; assert.ok(a, what); };
 let seed = 7;
 const rng = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* How long an answer stays */
+eq(H.lookSeconds('auto', 'Right', 1), 3, 'a short answer stays three seconds');
+eq(H.lookSeconds('auto', 'one two three four five six – seven eight nine ten eleven twelve', 1), 5.5, 'three words a second');
+eq(H.lookSeconds('auto', 'Right', 6), 6.5, 'the sound is not cut off');
+eq(H.lookSeconds('8', 'Right', 1), 8); eq(H.lookSeconds('3', 'Right', 4), 4.5); eq(H.lookSeconds('next', 'Right', 1), Infinity);
+
+/* Typed answers: every key of a word in turn, then Enter. Returns the labels that were chosen */
+const typed = (labels, text, { many = false, sharp = "'", flat = '-', enter = true } = {}) => {
+  const names = labels && H.typedNames(labels), opts = labels ? names.map((x, i) => ({ v: labels[i], names: x })) : H.typedNotes(), out = [];
+  let buf = '';
+  for (const k of text) { const r = H.typeKey(buf, k, opts, { sharp, flat }, many); if (!r) { out.push('?' + k); continue; } out.push(...r.picks); buf = r.buf; }
+  return enter ? [...out, ...H.typedPick(buf, opts)] : out;
+};
+const twelve = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'];
+eq(typed(twelve, "f'"), ['F♯/G♭']); eq(typed(twelve, 'd-'), ['C♯/D♭']); eq(typed(twelve, 'F#'), ['F♯/G♭']); eq(typed(twelve, 'b-'), ['A♯/B♭']);
+eq(typed(twelve, 'f'), ['F']); eq(typed(twelve, 'f', { enter: false }), [], 'F waits, since F sharp is a choice');
+eq(typed(['F', 'G', 'A'], 'f', { enter: false }), ['F'], 'F is enough when there is no F sharp');
+eq(typed(twelve, 'gf'), ['F'], 'a new letter corrects the one before');
+eq(typed(twelve, 'eb', { flat: 'b' }), ['D♯/E♭']); eq(typed(twelve, 'b', { flat: 'b' }), ['B']); eq(typed(twelve, 'fs', { sharp: 's' }), ['F♯/G♭']);
+eq(typed(['Em', 'E', 'E7', 'G'], 'em'), ['Em']); eq(typed(['Em', 'E', 'E7', 'G'], 'e'), ['E']); eq(typed(['Em', 'E', 'E7', 'G'], 'e7'), ['E7']);
+eq(typed(['B♭m', 'F♯m', 'B♭'], "f'm"), ['F♯m']); eq(typed(['E minor', 'G major'], 'em'), ['E minor']); eq(typed(['C/E', 'C', 'G'], 'c/e'), ['C/E']);
+eq(typed(['C', 'G', 'Am', 'F'], 'cgamf', { many: true, enter: false }), ['C', 'G', 'Am', 'F'], 'four chords in a row');
+eq(typed(['1', '3', '5'], '3'), ['3']); eq(typed(['1', '♭3', '3', '5'], '3-'), ['♭3']); eq(typed(['1', '♭3', '3', '5'], '-3'), ['♭3']); eq(typed(['1', '♭3', '3', '5'], '3'), ['3']);
+eq(typed(['I', 'IV', 'V', 'vi'], '1564', { many: true }), ['I', 'V', 'vi', 'IV']); eq(typed(['IV', 'iv', '♭VII'], '44m7-', { many: true }), ['IV', 'iv', '♭VII']);
+eq(typed(['E G B', 'E G♯ B'], "eg'b"), ['E G♯ B']);
+eq(typed(null, 'ceg', { many: true }), [0, 4, 7]); eq(typed(null, "c'e-h", { many: true }), [1, 3, 11]);
+H.naming.system = 'no';
+eq(typed(['C', 'A♯/B', 'H'], 'b'), ['A♯/B']); eq(typed(['C', 'A♯/B', 'H'], 'h'), ['H']); eq(typed(['B', 'H', 'C'], 'b-'), ['B']); eq(typed(null, 'bh', { many: true }), [10, 11]);
+H.naming.system = 'intl';
+for (const l of [['Major', 'Minor'], ['Dorian', 'Blues scale'], ['The first', 'The second'], ['M2', 'P5'], ['Dominant seventh', 'Augmented'], [undefined]]) eq(H.typedNames(l), null, String(l));
+// Every choice in every exercise that takes typing can be typed, and gives that choice and no other
+for (const x of H.PRACTICE) for (let l = 0; l < x.levels.length; l++) for (let i = 0; i < 15; i++) {
+  const q = H.nextQuestion(H.newMemory(), x.id, l, { rng }), labels = (q.options || []).map(o => o.label), names = labels.length ? H.typedNames(labels) : null;
+  if (names) names.forEach((ns, j) => ns.forEach(nm => eq(typed(labels, nm).filter(v => v !== "?m"), [labels[j]], `${x.id}: ${nm} among ${labels}`)));
+}
 
 /* Chord symbols */
 const label = (s, g) => { const c = H.parseChord(s, g); return c && H.symbolOf(c); };

@@ -1,4 +1,4 @@
-# Publishes Fretboard & Keys to GitHub Pages: only caged-ear-trainer/index.html and caged-ear-trainer/static/,
+# Publishes Fretboard & Keys to GitHub Pages: only index.html, sw.js, manifest.webmanifest and static/ from caged-ear-trainer/,
 # the files the page needs in the browser. The Python backend, the tests and everything else stay out of the site;
 # without the backend the page keeps profiles and the practice log in the browser.
 name: Publish to GitHub Pages
@@ -9,6 +9,9 @@ on:
     paths:
       - 'caged-ear-trainer/index.html'
       - 'caged-ear-trainer/static/**'
+      - 'caged-ear-trainer/sw.js'
+      - 'caged-ear-trainer/manifest.webmanifest'
+      - 'caged-ear-trainer/verify_app.mjs'
       - 'caged-ear-trainer/verify_notes.mjs'
       - 'caged-ear-trainer/verify_lessons.mjs'
       - 'caged-ear-trainer/verify_practice.mjs'
@@ -46,10 +49,13 @@ jobs:
       - name: Check profiles kept in the browser against stats.py
         run: node verify_profiles.mjs
         working-directory: caged-ear-trainer
+      - name: Check that the app can be installed and used without a network
+        run: node verify_app.mjs
+        working-directory: caged-ear-trainer
       - name: Collect the site
         run: |
           mkdir _site
-          cp caged-ear-trainer/index.html _site/
+          cp caged-ear-trainer/index.html caged-ear-trainer/sw.js caged-ear-trainer/manifest.webmanifest _site/
           cp -R caged-ear-trainer/static _site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

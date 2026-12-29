@@ -241,6 +241,7 @@ function updateHit(f, dt) {
 function newGuess() {
   guess.q = { m: randomIn(RANGES[TU.range]) };
   guess.answered = false;
+  guessTyper.reset();
   GUESS_TIMER.start();
   playGuess();
   renderTuner();
@@ -250,6 +251,7 @@ function playGuess() {
   stopAll();
   if (TU.ref) { play(REF_A, 0); play(guess.q.m, 1.1); } else play(guess.q.m, 0);
 }
+const guessTyper = makeTyper({ box: 'guessTyped', opts: () => guess.q ? typedNotes() : null, many: () => false, pick: pc => answerGuess(pc) });
 function answerGuess(pc) {
   if (!guess.q) return;
   const m = guess.q.m, same = m - (m % 12) + pc;
@@ -328,6 +330,7 @@ function renderTuner(sub = TU.mode) {
       : `<span class="verdict bad">It was ${midiLabel(q.m)}</span><span class="sub">You answered ${pcName(q.chosen)}, which is ${dist} semitone${dist > 1 ? 's' : ''} away.</span>`;
   } else $('guessFeedback').innerHTML = '';
   HIT_TIMER.render(); GUESS_TIMER.render();
+  $('guessKeys').innerHTML = typeHint();
   $('guessAnswers').innerHTML = ROOTS.map((r, pc) => {
     let cls = '';
     if (q && guess.answered) { if (pc === q.m % 12) cls = 'correct'; else if (pc === q.chosen) cls = 'wrong'; }
@@ -376,6 +379,7 @@ PAGES.tuner = {
   // The microphone stays on while you switch between the tuner exercises, and is turned off when you leave the tuner
   leave(sub, changedPage) { if (changedPage && (mic.pending || mic.stream)) stopMic(); },
   keys(e, sub) {
+    if (sub === 'guess' && guess.q && guessTyper.key(e)) { e.preventDefault(); return; }
     const isN = e.key === 'n' || e.key === 'N', isR = e.key === 'r' || e.key === 'R';
     if (sub === 'hit' && isN) { e.preventDefault(); newHitTarget(); }
     if (sub === 'hit' && isR) { e.preventDefault(); playHitTarget(); }

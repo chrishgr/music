@@ -586,3 +586,70 @@ function dayPlan(mem, instrument, now) {
   const [e1, e2] = choose(PATHS.ear, 2), [s] = choose(PATHS.song, 1), [g] = choose(PATHS[instrument] || PATHS.guitar, 1);
   return [e1, s, e2, g].filter(Boolean).map(ex => ({ ex, level: currentLevel(mem, ex), n: 5 }));
 }
+
+/* How long an answer stays on screen, in seconds. 'auto' gives time to read the text at three words a second, and
+   whatever is chosen, the sound is never cut off. */
+function lookSeconds(choice, text, sound) {
+  if (choice === 'next') return Infinity;
+  const words = text.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+  return Math.max(choice === 'auto' ? Math.max(3, 1.5 + words / 3) : +choice, sound + 0.5);
+}
+
+/* ================= ANSWERS FROM THE COMPUTER KEYBOARD =================
+   What is typed is compared with the choices in a plain spelling: small letters, # for sharp, ♭ for flat, m for minor
+   (so b is always the note), and numbers for numerals: 6 or 6m is vi, 7♭ or ♭7 is ♭VII. */
+const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+const plainText = s => s.replace(/ minor$/, 'm').replace(/ major$/, '').replace(/\s/g, '').replace(/♯/g, '#').toLowerCase();
+// Every spelling of each label, or null when the labels are not notes, chords, keys, numbers or numerals
+function typedNames(labels) {
+  const names = labels.map(label => {
+    if (typeof label !== 'string') return null;
+    let m = label.match(/^([♭♯]?)([1-9]|[IViv]+)$/);
+    if (m) {
+      const acc = m[1].replace('♯', '#'), at = NUMERALS.indexOf(m[2].toLowerCase()) + 1, n = at || m[2];
+      if (!at && !/\d/.test(m[2])) return null;
+      const minor = at && m[2] === m[2].toLowerCase() ? 'm' : '';
+      return [...new Set([acc + n + minor, n + acc + minor])];
+    }
+    m = label.match(/^([A-H][♭♯])\/([A-H][♭♯]?)$/);   // both names of a black key
+    if (m && Math.abs(parseTyped(m[1]) - parseTyped(m[2])) % 12 === 0) return [m[1], m[2]].flatMap(flatName);
+    if (/^[A-H][♭♯]*( [A-H][♭♯]*)+$/.test(label)) return [plainText(label)];                       // the notes of a chord, or a form
+    return /^[A-H][♭♯]*( major| minor|(m|maj|dim|sus|add|aug|\d|°|ø|\+|\(|\/).*)?$/.test(label) ? flatName(label) : null;
+  });
+  if (!names.length || names.some(x => !x)) return null;
+  // The number alone is enough for a minor numeral when no other choice has that number
+  return names.map((own, i) => own[0].endsWith('m') && /^[#♭]?\d/.test(own[0]) && !names.some((o, j) => j !== i && o.includes(own[0].slice(0, -1))) ? [...own, ...own.map(x => x.slice(0, -1))] : own);
+}
+// With German and Nordic names B is B flat, and B♭ is understood too
+const flatName = label => { const p = plainText(label); return naming.system === 'no' && /^b(?![♭#])/.test(p) ? [p, 'b♭' + p.slice(1)] : [p]; };
+const TYPED_PC = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, h: 11 };
+function parseTyped(name) {
+  const p = plainText(name), nordic = naming.system === 'no', base = p[0] === 'b' ? (nordic ? 10 : 11) : TYPED_PC[p[0]];
+  if (nordic && p === 'b♭') return 10;
+  return (base + (p[1] === '#' ? 1 : p[1] === '♭' ? 11 : 0)) % 12;
+}
+// All notes with their pitch class, for playing by typing
+const typedNotes = () => [...(naming.system === 'no' ? 'cdefgabh' : 'cdefgab')].flatMap(l => ['', '#', '♭'].map(acc => ({ v: parseTyped(l + acc), names: [l + acc] })));
+
+/* One key more. opts = [{ v, names }], keys = { sharp, flat }, many: more than one answer can be typed after another.
+   Gives { buf, picks: [values], known } or null when the key means nothing here. */
+function typeKey(buf, key, opts, keys, many) {
+  const fits = s => opts.some(o => o.names.some(n => n.startsWith(s)));
+  let c = key.length === 1 ? key.toLowerCase() : '';
+  if (!c || c === ' ') return null;
+  if (c === '♯' || c === '#' || c === keys.sharp) c = '#';
+  else if (c === '♭' || c === keys.flat && (c !== 'b' || buf && fits(buf + '♭'))) c = '♭';
+  if (c === 'h' && naming.system !== 'no') c = 'b';
+  const picks = [], digits = opts.every(o => /\d/.test(o.names[0][0] + o.names[0][1]) && !/^[a-h]/.test(o.names[0]));
+  if (buf && fits(buf + c)) buf += c;
+  else if (digits ? /[\d#♭]/.test(c) : /[a-h]/.test(c)) {
+    if (many) picks.push(...typedPick(buf, opts));
+    buf = c;
+  } else if (!digits && buf && /[\d#♭]/.test(c)) buf += c;
+  else return !digits && c === '♭' || c === '#' ? { buf, picks, known: true } : null;
+  // Complete as soon as no other choice begins the same way; otherwise Enter, or the next note, settles it
+  const hit = typedPick(buf, opts);
+  if (hit.length && !opts.some(o => o.v !== hit[0] && o.names.some(n => n.startsWith(buf)))) { picks.push(hit[0]); buf = ''; }
+  return { buf, picks, known: !buf || fits(buf) };
+}
+const typedPick = (buf, opts) => { const o = buf && opts.find(x => x.names.includes(buf)); return o ? [o.v] : []; };
