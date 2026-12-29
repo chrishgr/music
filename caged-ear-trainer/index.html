@@ -28,6 +28,7 @@
   </div>
 </header>
 <nav class="tool-nav" id="toolNav" aria-label="Tools" hidden>
+  <a href="#/piano" data-page="piano">Piano</a>
   <a href="#/scales" data-page="scales">Scales</a>
   <a href="#/chords" data-page="chords">Chords</a>
   <a href="#/caged" data-page="caged" data-mode="guitar">CAGED</a>
@@ -67,7 +68,7 @@
   </div>
   <div class="field">
     <span class="lbl">MIDI keyboard</span>
-    <div class="btns"><button class="ghost" id="midiBtn">Connect a keyboard</button></div>
+    <div class="btns"><button class="ghost" id="midiBtn">Connect a cable</button><button class="ghost" id="bleBtn">Connect with Bluetooth</button></div>
     <p class="hint" id="midiState" aria-live="polite"></p>
     <label class="check"><input type="checkbox" id="midiSound"> Play its notes through the app too</label>
   </div>
@@ -136,6 +137,15 @@
 
   <!-- ============ SONGS ============ -->
   <section class="page" id="page-songs" hidden><div id="sgBox"></div></section>
+
+  <!-- ============ AT THE PIANO ============ -->
+  <section class="page" id="page-piano" hidden>
+    <div class="page-head"><h2>Piano</h2></div>
+    <nav class="subtabs" aria-label="Piano">
+      <a href="#/piano/comp" data-sub="comp">Patterns</a><a href="#/piano/changes" data-sub="changes">Chord changes</a><a href="#/piano/games" data-sub="games">Games</a>
+    </nav>
+    <div id="piBox"></div>
+  </section>
 
   <!-- ============ LEARN ============ -->
   <section class="page" id="page-learn" hidden>
@@ -875,14 +885,17 @@
 <script src="static/listening.js"></script>
 <script src="static/harmony.js"></script>
 <script src="static/exercises.js"></script>
+<script src="static/piano.js"></script>
 <script src="static/local-api.js"></script>
 <script src="static/ui.js"></script>
 <script src="static/midi.js"></script>
+<script src="static/ear.js"></script>
 <script src="static/pictures.js"></script>
 <script src="static/pages/lessons.js"></script>
 <script src="static/pages/home.js"></script>
 <script src="static/pages/practice.js"></script>
 <script src="static/pages/songs.js"></script>
+<script src="static/pages/piano.js"></script>
 <script src="static/pages/learn.js"></script>
 <script src="static/pages/scales.js"></script>
 <script src="static/pages/chords.js"></script>

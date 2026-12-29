@@ -2,6 +2,7 @@
    Tools: one card per page. In piano mode the guitar pages (CAGED, Triads, Jam) have no card, and the cards that
    differ say what the page does on the piano (piano). */
 const HOME_CARDS = [
+  { page: 'piano', title: 'Piano', text: 'Accompaniment patterns, timed chord changes and games on your own piano. The app listens through the microphone or a cable.' },
   { page: 'jam', title: 'Jam', text: 'Find a scale from notes you play, then improvise over a backing band with live microphone feedback.' },
   { page: 'scales', title: 'Scales', text: 'Ten scales and modes on the whole neck or one position at a time, with the chords that belong to each scale.',
     piano: 'Ten scales and modes, played up and down the keyboard over one or two octaves, with the chords that belong to each scale.' },

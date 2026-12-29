@@ -512,7 +512,7 @@ const practiceById = id => PRACTICE.find(x => x.id === id);
 const newMemory = () => ({ items: {}, levels: {}, mix: {}, seen: {} });
 // What was remembered, read back from a file: only the parts that have the right form are kept
 function cleanMemory(d) {
-  const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [], N = Number.isFinite, out = { mem: newMemory(), own: {}, songs: {}, learn: {}, day: null };
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [], N = Number.isFinite, out = { mem: newMemory(), own: {}, songs: {}, learn: {}, day: null, piano: cleanPiano(d && d.piano) };
   const m = d && d.mem || {}, known = k => PRACTICE.some(x => x.id === k.split(':')[0]);
   for (const [k, v] of obj(m.items)) if (known(k) && v && [v.n, v.ok, v.m, v.last].every(N)) out.mem.items[k] = { n: v.n, ok: v.ok, m: v.m, last: v.last };
   for (const [k, v] of obj(m.levels)) if (known(k) && Array.isArray(v)) out.mem.levels[k] = v.filter(x => x === 0 || x === 1).slice(-LEVEL_WINDOW);

@@ -7,7 +7,7 @@ const EXERCISES = {
   ...Object.fromEntries(PRACTICE.map(x => [x.id, x.name])), song_recall: 'Songs by heart', triad_play: 'Play the triad', triad_recognize: 'Recognise the triad',
   caged_play: 'Play the CAGED shape', caged_recognize: 'Name the CAGED shape', tuner_hit: 'Hit the note', tuner_guess: 'Guess the note'
 };
-const ACTIVITY_NAMES = { metronome: 'Metronome', drill: 'Metronome exercises', progressions: 'Play along', changes: 'One minute changes', song: 'Playing songs' };
+const ACTIVITY_NAMES = { metronome: 'Metronome', drill: 'Metronome exercises', progressions: 'Play along', changes: 'One minute changes', song: 'Playing songs', piano: 'At the piano' };
 const PAGE_OF = {
   ...Object.fromEntries(PRACTICE.map(x => [x.id, '#/practice/' + x.id])), song_recall: '#/songs/all', song: '#/songs/all', triad_play: '#/triads/practice', triad_recognize: '#/triads/practice',
   caged_play: '#/caged/practice', caged_recognize: '#/caged/practice', tuner_hit: '#/tuner/hit', tuner_guess: '#/tuner/guess',
@@ -21,7 +21,7 @@ const PF = { summary: { period: 'week', day: null }, board: 'week', token: 0 };
 const pctTxt = a => a === null || a === undefined ? '–' : `${Math.round(a * 100)}%`;
 const num = v => v === null || v === undefined ? '–' : new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(v);
 const minTxt = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${num(m)} min`;
-const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word, many = word + 's') => `${num(n)} ${n === 1 ? word : many}`;
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDate = (s, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => parseDay(s).toLocaleDateString('en-GB', opts);

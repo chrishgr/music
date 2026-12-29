@@ -23,7 +23,7 @@ const DEFAULTS = {
   triShape: 'G', capo: 0, triSet: '3', triPos: 0, triAuto: true, pType: 'play', pRandCapo: true,
   bpm: 80, beats: 4, subdiv: 1, accent: true, clickVol: 0.8, drill: 'ladder', drillSet: {}, omcLog: {},
   prog: 'pop', progCapo: 0, progBpm: 90, progStrum: 'beats', progClick: true, progLoop: true, progGenre: 'classic', progStart: 0,
-  timers: {}, midiOn: false, midiSound: false, lookTime: 'auto', keySharp: "'", keyFlat: '-', skipLead: false, songId: 'four'
+  timers: {}, midiOn: false, midiSound: false, lookTime: 'auto', keySharp: "'", keyFlat: '-', earSrc: 'mic', headphones: false, comp: {}, changeText: 'C G', pianoLevels: {}, skipLead: false, songId: 'four'
 };
 const state = {};
 for (const k of Object.keys(DEFAULTS)) state[k] = saved[k] !== undefined ? saved[k] : DEFAULTS[k];
@@ -49,7 +49,7 @@ if (state.shape !== 'all' && !SHAPE_ORDER.includes(state.shape)) state.shape = '
 if (saved.showScale && saved.cagedScale === undefined) state.cagedScale = 'major';
 if (!Array.isArray(state.cpQ) || !state.cpQ.length) state.cpQ = [...DEFAULTS.cpQ];
 if (!Array.isArray(state.cpShapes) || !state.cpShapes.length) state.cpShapes = [...DEFAULTS.cpShapes];
-for (const k of ['sub', 'drillSet', 'omcLog', 'timers']) if (typeof state[k] !== 'object' || !state[k] || Array.isArray(state[k])) state[k] = {};
+for (const k of ['sub', 'drillSet', 'omcLog', 'timers', 'comp', 'pianoLevels']) if (typeof state[k] !== 'object' || !state[k] || Array.isArray(state[k])) state[k] = {};
 naming.system = state.notation;
 
 // Pages with their own saved data (ear statistics, tuner settings) register a function here
@@ -185,6 +185,8 @@ function clickAt(kind, when, vol = state.clickVol) {
 }
 // Pages that show what is playing (a lit band, a highlighted diagram) reset it here when the sound stops
 const STOP_HOOKS = [];
+// Stop the notes that sound now, but not the clock or anything planned
+function hush() { audio.live.forEach(s => { try { s.stop(); } catch (e) { /* already stopped */ } }); audio.live = []; }
 function stopAll() {
   stopClock();
   audio.live.forEach(s => { try { s.stop(); } catch (e) { /* already stopped */ } });
@@ -643,7 +645,7 @@ function rerender() {
    data-mode="guitar" or data-mode="piano" shows only in that mode. */
 const pianoMode = () => state.mainInst === 'piano';
 const GUITAR_PAGES = ['caged', 'triads', 'jam'];
-const TOOL_PAGES = ['tools', 'scales', 'chords', 'caged', 'triads', 'progressions', 'jam', 'metronome', 'tuner'];
+const TOOL_PAGES = ['tools', 'piano', 'scales', 'chords', 'caged', 'triads', 'progressions', 'jam', 'metronome', 'tuner'];
 function applyMode() { document.body.classList.toggle('piano-mode', pianoMode()); }
 function placeInstruments() {
   const el = $('page-' + current.page);

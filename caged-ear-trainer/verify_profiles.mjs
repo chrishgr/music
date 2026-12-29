@@ -65,9 +65,10 @@ assert.throws(() => call('/profiles', 'POST', { name: 'kari nordmann' }), /alrea
 assert.throws(() => call('/profiles', 'POST', { name: '  ' }), /empty/);
 for (let i = 0; i < 12; i++) call('/attempts', 'POST', { profile_id: p.id, exercise: 'degree', item: '3 in major', answer: '3', correct: true });
 call('/sessions', 'POST', { profile_id: p.id, activity: 'song', detail: 'My song', seconds: 120, bpm: 90 });
+call('/sessions', 'POST', { profile_id: p.id, activity: 'piano', detail: 'Chord rain: All major and minor', seconds: 95, value: 14 });
 call(`/profiles/${p.id}/goals`, 'POST', { metric: 'points', target: 10, period: 'day' });
 assert.throws(() => call(`/profiles/${p.id}/goals`, 'POST', { metric: 'points', target: 10, period: 'until', due: '2020-01-01' }), /passed/);
-assert.equal(call('/profiles')[0].score, 12 + 5 + 2 + 5);
+assert.equal(call('/profiles')[0].score, 12 + 5 + 2 + 1 + 5);
 assert.equal(call(`/profiles/${p.id}/goals`)[0].met, true);
 assert.equal(call(`/profiles/${p.id}/log`)[0].exercises[0].answers, 12);
 const copy = JSON.parse(JSON.stringify(Api.backup(p.id))), again = Api.restore(copy);
