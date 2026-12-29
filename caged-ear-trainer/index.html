@@ -1,81 +1,131 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Ear training, music theory and song understanding for guitar and piano, in the browser.">
 <title>Fretboard &amp; Keys</title>
 <link rel="stylesheet" href="static/fonts/fonts.css">
 <link rel="stylesheet" href="static/style.css">
 
-<div class="wrap">
-  <header class="top">
-    <div class="brand">
-      <h1><a href="#/">Fretboard &amp; Keys</a></h1>
-      <p class="lede"><span data-mode="guitar">Scales, chords, CAGED shapes and triads on the guitar and the piano</span><span data-mode="piano">Scales, chord voicings and progressions on the piano and the guitar</span>, with ear training and a tuner. Everything you play lights up where it sounds.</p>
-    </div>
-    <div class="globals">
-      <div class="field" id="f-profile" hidden>
-        <label class="lbl" for="profileSel">Profile</label>
-        <div class="profile-row">
-          <select id="profileSel" style="min-width:150px"></select>
-          <span class="score" id="profileScore"></span>
-        </div>
-      </div>
-      <div class="field">
-        <span class="lbl" id="lbl-inst">Playback sound</span>
-        <div class="seg" id="inst" role="group" aria-labelledby="lbl-inst">
-          <button data-v="guitar">Acoustic</button><button data-v="electric">Electric</button><button data-v="piano">Piano</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="lbl" id="lbl-nota">Note names</span>
-        <div class="seg" id="nota" role="group" aria-labelledby="lbl-nota">
-          <button data-v="intl">B (English)</button><button data-v="no">H (German, Nordic)</button>
-        </div>
-      </div>
-    </div>
-  </header>
-
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="logo" href="#/">Fretboard &amp; Keys</a>
   <nav class="nav" id="nav" aria-label="Pages">
-    <a href="#/" data-page="home">Home</a>
-    <a href="#/scales" data-page="scales">Scales</a>
-    <a href="#/chords" data-page="chords">Chords</a>
-    <a href="#/caged" data-page="caged" data-mode="guitar">CAGED</a>
-    <a href="#/triads" data-page="triads" data-mode="guitar">Triads</a>
-    <a href="#/progressions" data-page="progressions">Progressions</a>
-    <a href="#/jam" data-page="jam" data-mode="guitar">Jam</a>
-    <a href="#/metronome" data-page="metronome">Metronome</a>
-    <a href="#/ear" data-page="ear">Ear training</a>
-    <a href="#/tuner" data-page="tuner">Tuner</a>
-    <a href="#/profile" data-page="profile" id="nav-profile" hidden>Profile</a>
+    <a href="#/" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>Today</a>
+    <a href="#/practice/all" data-page="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9.7 5v14M14.3 8v8M19 10.500v3"/></svg>Practice</a>
+    <a href="#/songs/all" data-page="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7v5H4zM13 6h7v5h-7zM4 13h7v5H4zM13 13h7v5h-7z"/></svg>Songs</a>
+    <a href="#/learn/all" data-page="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c-2-1.600-4.700-2-8-2v13c3.300 0 6 .4 8 2 2-1.600 4.700-2 8-2V5c-3.300 0-6 .4-8 2zM12 7v13"/></svg>Learn</a>
+    <a href="#/tools" data-page="tools" data-group="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M8 5v4M15.500 10v4M10 15v4"/></svg>Tools</a>
   </nav>
+  <div class="bar-end">
+    <a class="who" href="#/profile/overview" id="who">Profile</a>
+    <button class="ghost set-btn" id="setBtn" aria-expanded="false" aria-controls="settings">Settings</button>
+  </div>
+</header>
+<nav class="tool-nav" id="toolNav" aria-label="Tools" hidden>
+  <a href="#/scales" data-page="scales">Scales</a>
+  <a href="#/chords" data-page="chords">Chords</a>
+  <a href="#/caged" data-page="caged" data-mode="guitar">CAGED</a>
+  <a href="#/triads" data-page="triads" data-mode="guitar">Triads</a>
+  <a href="#/progressions" data-page="progressions">Progressions</a>
+  <a href="#/jam" data-page="jam" data-mode="guitar">Jam</a>
+  <a href="#/metronome" data-page="metronome">Metronome</a>
+  <a href="#/tuner" data-page="tuner">Tuner</a>
+</nav>
+<section class="settings" id="settings" aria-label="Settings" hidden>
+  <div class="field">
+    <span class="lbl" id="lbl-maininst">Main instrument</span>
+    <div class="seg" id="mainInst" role="group" aria-labelledby="lbl-maininst">
+      <button data-v="guitar">Guitar</button><button data-v="piano">Piano</button>
+    </div>
+    <p class="hint main-hint" id="mainInstHint"></p>
+  </div>
+  <div class="field">
+    <span class="lbl" id="lbl-inst">Sound</span>
+    <div class="seg" id="inst" role="group" aria-labelledby="lbl-inst">
+      <button data-v="piano">Piano</button><button data-v="guitar">Acoustic guitar</button><button data-v="electric">Electric guitar</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="lbl" id="lbl-nota">Note names</span>
+    <div class="seg" id="nota" role="group" aria-labelledby="lbl-nota">
+      <button data-v="intl">B (English)</button><button data-v="no">H (German, Nordic)</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="lbl">MIDI keyboard</span>
+    <div class="btns"><button class="ghost" id="midiBtn">Connect a keyboard</button></div>
+    <p class="hint" id="midiState" aria-live="polite"></p>
+    <label class="check"><input type="checkbox" id="midiSound"> Play its notes through the app too</label>
+  </div>
+  <div class="field" id="f-profile">
+    <label class="lbl" for="profileSel">Profile</label>
+    <select id="profileSel"></select>
+    <p class="hint" id="profileScore"></p>
+  </div>
+</section>
 
+<div class="wrap" id="main" tabindex="-1">
   <main>
-  <!-- ============ HOME ============ -->
+  <!-- ============ TODAY ============ -->
   <section class="page" id="page-home" hidden>
-    <div class="page-head">
-      <h2>What do you want to practise?</h2>
-      <p class="lede">Each page does one job. <span data-mode="guitar">The root you pick is shared by Scales, Chords and CAGED, so you can look at the same key from three sides.</span><span data-mode="piano">The root you pick is shared by Scales and Chords, so you can look at the same key from both sides.</span></p>
-    </div>
-    <div class="controls">
-      <div class="field">
-        <span class="lbl" id="lbl-maininst">Main instrument</span>
-        <div class="seg" id="mainInst" role="group" aria-labelledby="lbl-maininst">
-          <button data-v="guitar">Guitar</button><button data-v="piano">Piano</button>
+    <div id="homeHero"></div>
+    <div id="homeToday"></div>
+    <div class="home-row" id="homeRow"></div>
+  </section>
+
+  <!-- ============ PRACTICE ============ -->
+  <section class="page" id="page-practice" hidden>
+    <div id="prList"></div>
+    <div id="prRun" hidden>
+      <div class="run">
+        <div class="run-top">
+          <button class="run-x" id="prQuit">End round</button>
+          <p class="run-name" id="prName"></p>
+          <ol class="beads" id="prBeads" aria-label="Answers in this round"></ol>
         </div>
+        <div class="run-ask">
+          <h2 id="prPrompt" tabindex="-1"></h2>
+          <p class="run-where" id="prWhere"></p>
+        </div>
+        <div class="roll" id="prRoll"></div>
+        <div id="prView"></div>
+        <div class="slots" id="prSlots"></div>
+        <div id="prAnswers"></div>
+        <div class="run-fb" id="prFeedback" aria-live="polite"></div>
+        <div class="run-btns" id="prButtons"></div>
       </div>
-      <p class="hint main-hint" id="mainInstHint"></p>
+      <div class="run-set">
+        <label class="check"><input type="checkbox" id="prAuto"> Go on by itself after a right answer</label>
+        <label class="check" id="f-prLead"><input type="checkbox" id="prLead"> Leave out the key chords</label>
+        <div data-timer="pr"></div>
+      </div>
+      <p class="kbd" id="prKeys"></p>
     </div>
-    <section id="lessons" data-mode="guitar" aria-label="Guitar lessons"></section>
+    <div id="prDone" hidden></div>
+  </section>
+
+  <!-- ============ SONGS ============ -->
+  <section class="page" id="page-songs" hidden><div id="sgBox"></div></section>
+
+  <!-- ============ LEARN ============ -->
+  <section class="page" id="page-learn" hidden>
+    <div id="lnBox"></div>
+    <section id="lessons" aria-label="Guitar lessons" hidden></section>
+  </section>
+
+  <!-- ============ TOOLS ============ -->
+  <section class="page" id="page-tools" hidden>
+    <div class="page-head">
+      <h2>Tools</h2>
+      <p class="lede">Look things up on the neck and the piano, play in time, and tune. The root you pick is shared between the pages.</p>
+    </div>
     <div class="cards" id="homeCards"></div>
-    <div class="note-box" data-mode="guitar">
+    <div class="note-box">
       <b>How it fits together.</b> A <a class="more" href="#/scales">scale</a> gives the notes of a key. Stacking every other note of the scale gives its <a class="more" href="#/chords">chords</a>.
-      Each chord can be played in five places on the neck, the <a class="more" href="#/caged">CAGED shapes</a>, and every shape contains small three-note <a class="more" href="#/triads">triads</a>.
-      Click any note on a neck or a piano to hear it: the same pitch lights up on the other instrument.
-    </div>
-    <div class="note-box" data-mode="piano">
-      <b>How it fits together.</b> A <a class="more" href="#/scales">scale</a> gives the notes of a key. Stacking every other note of the scale gives its <a class="more" href="#/chords">chords</a>.
-      Each chord can be played in root position or turned into inversions, and in a <a class="more" href="#/progressions">progression</a> the inversion nearest the chord before keeps the hand in one place.
-      Click any note on the piano or the neck to hear it: the same pitch lights up on the other instrument.
+      <span data-mode="guitar">Each chord can be played in five places on the neck, the <a class="more" href="#/caged">CAGED shapes</a>, and every shape contains small three-note <a class="more" href="#/triads">triads</a>.</span>
+      <span data-mode="piano">Each chord can be turned into inversions, and in a <a class="more" href="#/progressions">progression</a> the nearest inversion keeps the hand in one place.</span>
+      Chords in a row make a <a class="more" href="#/songs/all">song</a>.
     </div>
   </section>
 
@@ -524,6 +574,7 @@
     </div>
     <div class="bars" id="pgBars"></div>
     <p class="phase" id="pgPhase" aria-live="polite"></p>
+    <div class="pg-role" id="pgRole"></div>
     <div class="note-box" id="pgCapoHelp" data-mode="guitar"></div>
     <div class="boxes" id="pgBoxes"></div>
     <div class="controls">
@@ -623,54 +674,6 @@
     </div>
   </section>
 
-  <!-- ============ EAR TRAINING ============ -->
-  <section class="page" id="page-ear" hidden>
-    <div class="page-head">
-      <h2>Ear training</h2>
-      <p class="lede">Hear an interval or a chord and name it. The ones you miss most come up more often.</p>
-    </div>
-    <nav class="subtabs" aria-label="Ear training">
-      <a href="#/ear/intervals" data-sub="intervals">Intervals</a><a href="#/ear/chords" data-sub="chords">Chord qualities</a>
-    </nav>
-    <div class="controls" id="f-dir">
-      <div class="field">
-        <span class="lbl" id="lbl-dir">Direction</span>
-        <div class="seg" id="dir" role="group" aria-labelledby="lbl-dir">
-          <button data-v="up">Ascending</button><button data-v="down">Descending</button><button data-v="harmonic">Together</button><button data-v="mixed">Mixed</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="field">
-      <div class="presets"><span class="lbl">Selection</span><span id="presets"></span></div>
-      <div class="chips" id="pool"></div>
-    </div>
-
-    <div class="stage">
-      <div class="stage-head">
-        <div class="btns">
-          <button class="primary" id="newQ">New question</button>
-          <button class="ghost" id="replay" disabled>Play again</button>
-        </div>
-        <p class="score" id="score"></p>
-      </div>
-      <div data-timer="ear"></div>
-      <p class="prompt" id="prompt">Press “New question” to start.</p>
-      <div class="feedback" aria-live="polite" id="feedback"></div>
-      <div class="answers" id="answers"></div>
-      <p class="kbd"><kbd>N</kbd> new question &nbsp; <kbd>R</kbd> play again &nbsp; After answering, click any answer to hear it from the same root.</p>
-    </div>
-
-    <div class="field">
-      <div class="stats-head">
-        <h3>Accuracy</h3>
-        <button class="ghost" id="resetStats">Reset statistics</button>
-      </div>
-      <p class="hint">These statistics are stored in this browser only.</p>
-      <div class="stats" id="stats"></div>
-    </div>
-  </section>
-
   <!-- ============ TUNER ============ -->
   <section class="page" id="page-tuner" hidden>
     <div class="page-head">
@@ -760,23 +763,29 @@
   <section class="page" id="page-profile" hidden>
     <div class="page-head">
       <h2>Profile</h2>
-      <p class="lede">Your progress, daily, weekly and monthly summaries, goals, and a points leaderboard. Answers and practice time are saved while a profile is chosen at the top.</p>
+      <p class="lede" id="pfWhere"></p>
     </div>
-    <p class="notice" id="noBackend" hidden>Profiles need the small Python backend. Start it with <code>uvicorn app:app</code> in the app folder and open <code>localhost:8000</code>.</p>
-    <form class="new-profile" id="newProfile" autocomplete="off">
-      <div class="field">
-        <label class="lbl" for="newName">New profile</label>
-        <input id="newName" maxlength="40" placeholder="Name">
-      </div>
-      <button class="primary" type="submit">Create profile</button>
+    <div class="pf-bar">
+      <form class="new-profile" id="newProfile" autocomplete="off">
+        <div class="field">
+          <label class="lbl" for="newName">New profile</label>
+          <input id="newName" maxlength="40" placeholder="Name">
+        </div>
+        <button class="ghost" type="submit">Create profile</button>
+      </form>
+      <div class="btns" id="pfFile"><button class="ghost" id="pfExport">Save a copy to a file</button><label class="ghost filebtn">Open a copy<input type="file" id="pfImport" accept="application/json,.json"></label></div>
       <p class="form-msg" id="newMsg" aria-live="polite"></p>
-    </form>
+    </div>
     <nav class="subtabs" aria-label="Profile">
-      <a href="#/profile/overview" data-sub="overview">Overview</a><a href="#/profile/summary" data-sub="summary">Summaries</a><a href="#/profile/goals" data-sub="goals">Goals</a><a href="#/profile/leaderboard" data-sub="leaderboard">Leaderboard</a>
+      <a href="#/profile/overview" data-sub="overview">Overview</a><a href="#/profile/log" data-sub="log">Log</a><a href="#/profile/summary" data-sub="summary">Summaries</a><a href="#/profile/goals" data-sub="goals">Goals</a><a href="#/profile/leaderboard" data-sub="leaderboard">Leaderboard</a>
     </nav>
 
     <div class="sub" data-sub="overview">
       <div id="pfOverview"></div>
+    </div>
+
+    <div class="sub" data-sub="log">
+      <div id="pfLog"></div>
     </div>
 
     <div class="sub" data-sub="summary">
@@ -832,19 +841,26 @@
   </main>
 </div>
 
-<script src="static/theory.js?v=sound3"></script>
-<script src="static/ui.js?v=sound3"></script>
-<script src="static/pages/lessons.js?v=sound3"></script>
-<script src="static/pages/home.js?v=2"></script>
+<script src="static/theory.js"></script>
+<script src="static/listening.js"></script>
+<script src="static/harmony.js"></script>
+<script src="static/exercises.js"></script>
+<script src="static/local-api.js"></script>
+<script src="static/ui.js"></script>
+<script src="static/midi.js"></script>
+<script src="static/pictures.js"></script>
+<script src="static/pages/lessons.js"></script>
+<script src="static/pages/home.js"></script>
+<script src="static/pages/practice.js"></script>
+<script src="static/pages/songs.js"></script>
+<script src="static/pages/learn.js"></script>
 <script src="static/pages/scales.js"></script>
 <script src="static/pages/chords.js"></script>
 <script src="static/pages/caged.js"></script>
 <script src="static/pages/triads.js"></script>
 <script src="static/pages/progressions.js"></script>
 <script src="static/pages/metronome.js"></script>
-<script src="static/pages/ear.js"></script>
-<script src="static/listening.js"></script>
-<script src="static/pages/tuner.js?v=sing1"></script>
-<script src="static/pages/jam.js?v=sound3"></script>
+<script src="static/pages/tuner.js"></script>
+<script src="static/pages/jam.js"></script>
 <script src="static/pages/profile.js"></script>
-<script src="static/main.js?v=sound3"></script>
+<script src="static/main.js"></script>

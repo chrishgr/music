@@ -13,14 +13,23 @@ from typing import Iterable, Optional
 
 # ---------- the points system ----------
 # A correct answer gives points by how much it takes: choosing an answer 1, playing a grip on the neck
-# or holding a note with the voice 2. Wrong answers give nothing, so guessing does not pay.
+# or the keys, writing down several chords or notes, or holding a note with the voice 2. Wrong answers give
+# nothing, so guessing does not pay. static/local-api.js has the same table for the version without a backend;
+# verify_profiles.mjs checks that the two give the same numbers.
 ANSWER_POINTS = {
     "interval": 1, "chord": 1, "triad_recognize": 1, "caged_recognize": 1, "tuner_guess": 1,
     "triad_play": 2, "caged_play": 2, "tuner_hit": 2,
+    # the Practice page
+    "degree": 1, "melody": 2, "echo": 2, "compare": 1, "inversion": 1, "scale": 1, "rhythm": 1, "sing": 2,
+    "prog": 2, "cadence": 1, "form": 1, "numeral": 1, "analyse": 2, "transpose": 2, "findkey": 1, "outsider": 1,
+    "fretname": 1, "fretfind": 2, "fretiv": 1, "fretdeg": 2, "grip": 1, "triadroot": 1,
+    "keychord": 2, "keyread": 1, "nearest": 1, "staff": 1, "keysig": 1, "spelliv": 1, "spellchord": 1,
+    # one section of a song written down from memory on the Songs page
+    "song_recall": 2,
 }
 EXERCISES = list(ANSWER_POINTS)
 # Practice without right or wrong answers, saved as sessions
-ACTIVITIES = ["metronome", "drill", "progressions", "changes"]
+ACTIVITIES = ["metronome", "drill", "progressions", "changes", "song"]
 STREAK_EVERY, STREAK_BONUS = 10, 5      # every 10th correct answer in a row gives 5 extra points
 PRACTICE_POINTS_PER_DAY = 30            # 1 point per minute of metronome or play-along, at most 30 a day
 DAY_BONUS = 5                           # every day with any practice, to reward practising often
@@ -263,6 +272,30 @@ def exercise_trends(answers: list[Answer], tz: int, today: date) -> list[dict]:
                     "recent": accuracy(sum(x.correct for x in r), len(r)), "recent_answers": len(r),
                     "before": accuracy(sum(x.correct for x in b), len(b)), "before_answers": len(b),
                     "days_since": (today - local_day(last, tz)).days})
+    return out
+
+
+def practice_log(answers: list[Answer], sessions: list[Session], tz: int, limit: int = 60) -> list[dict]:
+    """What was practised, day by day, newest first: one line per exercise with its answers, and one per
+    kind of practice without answers. At most `limit` days with practice."""
+    days: dict[date, dict] = {}
+    for a in answers:
+        d = days.setdefault(local_day(a.when, tz), {"exercises": {}, "sessions": {}})
+        e = d["exercises"].setdefault(a.exercise, {"exercise": a.exercise, "answers": 0, "correct": 0, "missed": []})
+        e["answers"] += 1
+        e["correct"] += int(a.correct)
+        if not a.correct and a.item not in e["missed"]:
+            e["missed"].append(a.item)
+    for s in sessions:
+        d = days.setdefault(local_day(s.when, tz), {"exercises": {}, "sessions": {}})
+        x = d["sessions"].setdefault((s.activity, s.detail), {"activity": s.activity, "detail": s.detail, "seconds": 0, "best_bpm": None})
+        x["seconds"] += s.seconds
+        x["best_bpm"] = max(x["best_bpm"] or 0, s.bpm or 0) or None
+    out = []
+    for d in sorted(days, reverse=True)[:limit]:
+        t = totals(between(answers, d, d + timedelta(days=1), tz), between(sessions, d, d + timedelta(days=1), tz), tz)
+        out.append({"date": d.isoformat(), "minutes": t["minutes"], "answers": t["answers"], "correct": t["correct"], "points": t["points"],
+                    "exercises": list(days[d]["exercises"].values()), "sessions": list(days[d]["sessions"].values())})
     return out
 
 

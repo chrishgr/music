@@ -1,6 +1,6 @@
 # Publishes Fretboard & Keys to GitHub Pages: only caged-ear-trainer/index.html and caged-ear-trainer/static/,
 # the files the page needs in the browser. The Python backend, the tests and everything else stay out of the site;
-# without the backend the page hides the Profile tab and works otherwise the same.
+# without the backend the page keeps profiles and the practice log in the browser.
 name: Publish to GitHub Pages
 
 on:
@@ -11,6 +11,9 @@ on:
       - 'caged-ear-trainer/static/**'
       - 'caged-ear-trainer/verify_notes.mjs'
       - 'caged-ear-trainer/verify_lessons.mjs'
+      - 'caged-ear-trainer/verify_practice.mjs'
+      - 'caged-ear-trainer/verify_profiles.mjs'
+      - 'caged-ear-trainer/stats.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -35,6 +38,13 @@ jobs:
         working-directory: caged-ear-trainer
       - name: Check guitar lessons and play-along timing
         run: node verify_lessons.mjs
+        working-directory: caged-ear-trainer
+      - name: Check the exercises, the song analysis and what comes next
+        run: node verify_practice.mjs
+        working-directory: caged-ear-trainer
+      # The browser counts points and summaries itself when there is no backend; the numbers must be the ones stats.py gives
+      - name: Check profiles kept in the browser against stats.py
+        run: node verify_profiles.mjs
         working-directory: caged-ear-trainer
       - name: Collect the site
         run: |

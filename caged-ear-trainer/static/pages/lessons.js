@@ -5,7 +5,7 @@ const LESSON_FINGERS = {
 };
 const LESSONS = [
   ['Your first chord', ['Em'], 'Press the A and D strings just behind fret 2. Pick all six strings slowly. If a note buzzes, move closer to the fret. Lift your fingers and rebuild the shape.', 'All six strings ring clearly three times in a row.', 'tuner'],
-  ['Hear major and minor', ['Em','E'], 'Keep fingers 2 and 3 still. Add finger 1 on the G string for E major. Sing the changing note before you lift that finger again.', 'I can hear and play the change without moving the other fingers.', 'ear'],
+  ['Hear major and minor', ['Em','E'], 'Keep fingers 2 and 3 still. Add finger 1 on the G string for E major. Sing the changing note before you lift that finger again.', 'I can hear and play the change without moving the other fingers.', 'practice/chord'],
   ['Your first change', ['Am','C'], 'Start on the A string. Keep fingers 1 and 2 down. Move only finger 3 between the G string at fret 2 and the A string at fret 3.', 'I can change eight times without missing beat one.', 'metronome'],
   ['Move the whole hand', ['G','D'], 'Strum all six strings for G and only the four thinnest for D. Aim finger 3 at the B string as you move to D. Practise the move silently first.', 'I can start each chord on the right string for four rounds.', 'chords'],
   ['Three chords in A', ['A','D','E','A'], 'Fit three fingertips behind fret 2 for A. Keep the high E string clear. Start on the A, D and low E strings respectively. Tap your foot through the two bars of A when the loop repeats.', 'I can keep a steady pulse through three rounds.', 'caged'],
@@ -26,7 +26,7 @@ function initLessons() {
     catch { $('lessonStorage').textContent = 'Progress is available for this visit only.'; }
   }
   $('lessons').innerHTML = `
-    <div class="lessonHead"><h2>Learn guitar</h2><span id="lessonCount"></span></div>
+    <div class="lessonHead"><h2>First chords, step by step</h2><span id="lessonCount"></span></div>
     <label class="lbl" for="lessonPick">Choose a lesson</label>
     <select id="lessonPick"></select>
     <div class="lessonBody">
@@ -46,7 +46,7 @@ function initLessons() {
       <small>Count in for four clicks. Strum on beat 1 of each bar and let it ring for four beats. The sequence repeats.</small>
     </div>
     <div class="lessonHead"><label><input type="checkbox" id="lessonDone"> <span id="lessonGoal"></span></label>
-      <button id="lessonNext">Next lesson →</button></div>
+      <button id="lessonNext">Next lesson</button></div>
     <small id="lessonStorage">Progress saved in this browser.</small>`;
   const pick = $('lessonPick'), shapes = $('lessonShapes'), cue = $('lessonCue');
   const sequence = () => LESSONS[index][1];
@@ -70,7 +70,7 @@ function initLessons() {
     $('lessonDone').checked = done.has(index);
     $('lessonNext').hidden = index === LESSONS.length - 1;
     $('lessonLink').href = '#/' + page;
-    $('lessonLink').textContent = 'Explore ' + HOME_CARDS.find(c => c.page === page).title;
+    $('lessonLink').textContent = 'Explore ' + (HOME_CARDS.find(c => c.page === page) || { title: 'chord types by ear' }).title;
     shapes.innerHTML = [...new Set(chords)].map(id => {
       const p = grip(id);
       const frets = p.frets.map(f => f < 0 ? '×' : f).join(' ');

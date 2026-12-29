@@ -1,0 +1,10 @@
+Recorded notes used by Fretboard & Keys
+
+piano/   From the Salamander Grand Piano V3 by Alexander Holm.
+         Licence: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+         MP3 versions from the npm package @audio-samples/piano-mp3-velocity8.
+         Changes: a selection of 17 notes, renamed.
+
+guitar/  From tonejs-instruments by Nicholaus P. Brosowsky, https://github.com/nbrosowsky/tonejs-instruments
+         MP3 versions from the npm package tonejs-instrument-guitar-acoustic-mp3 (MIT licence).
+         Changes: a selection of 12 notes, renamed.
