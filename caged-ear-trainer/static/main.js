@@ -22,6 +22,23 @@ function initSettings() {
   document.addEventListener('pointerdown', e => { if (!$('settings').hidden && !e.target.closest('#settings, #setBtn')) openSettings(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').hidden) { openSettings(false); $('setBtn').focus(); } });
   $('midiBtn').onclick = connectMidi;
+  // The keys typed after a note name for ♯ and ♭
+  const accHint = bad => { $('accState').textContent = bad || `Type F${state.keySharp} for F♯ and D${state.keyFlat} for D♭. # always gives ♯.`; };
+  [['keySharp', false], ['keyFlat', true]].forEach(([id, flat]) => {
+    const el = $(id), other = flat ? 'keySharp' : 'keyFlat';
+    el.value = state[id];
+    el.onfocus = () => el.select();
+    el.oninput = () => {
+      const k = el.value.toLowerCase();
+      if (!k) return;
+      if (k === state[other]) return accHint('That key is used for the other sign.');
+      if (!accidentalKey(k, flat)) return accHint('That key is already used for notes, numbers or shortcuts. Choose another.');
+      state[id] = k; save(); accHint(); rerender();
+      if ($('prKeys') && R.on && R.q) renderRun();
+    };
+    el.onblur = () => { el.value = state[id]; accHint(); };
+  });
+  accHint();
   $('midiSound').onchange = e => { state.midiSound = e.target.checked; save(); };
   onButton($('mainInst'), b => {
     if (state.mainInst === b.dataset.v) return;
@@ -95,3 +112,17 @@ initBackend();
 resumeMidi();
 loadSamples(state.inst);
 if (state.inst !== 'piano') loadSamples('piano');   // the drawn piano always sounds as a piano
+
+/* ================= INSTALLED ON A PHONE OR COMPUTER ================= */
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installEvent = null;   // the browser says when the app can be installed, and Settings then offers it
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; $('f-install').hidden = false; });
+window.addEventListener('appinstalled', () => { installEvent = null; $('f-install').hidden = true; });
+$('installBtn').onclick = async () => {
+  if (!installEvent) return;
+  const e = installEvent;
+  installEvent = null; $('f-install').hidden = true;   // the browser allows the question once
+  await e.prompt();
+};
+// An installed app asks the browser not to clear the practice log when space runs low
+if (matchMedia('(display-mode: standalone)').matches && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

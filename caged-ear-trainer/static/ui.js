@@ -12,6 +12,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 const STORE = 'caged-ear-v2';   // kept from the old name and the single-page version, so settings and ear statistics carry over
 function load() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 const saved = load();
+const LOOK_TIMES = ['auto', '3', '5', '8', '12', '20', '30', 'next'];   // how long an answer stays on the Practice page: seconds, long enough to read it, or until Next
 const DEFAULTS = {
   page: 'home', sub: {},
   root: 'A', labels: 'name', inst: 'piano', soundV: 2, mainInst: 'guitar', notation: 'intl',
@@ -22,7 +23,7 @@ const DEFAULTS = {
   triShape: 'G', capo: 0, triSet: '3', triPos: 0, triAuto: true, pType: 'play', pRandCapo: true,
   bpm: 80, beats: 4, subdiv: 1, accent: true, clickVol: 0.8, drill: 'ladder', drillSet: {}, omcLog: {},
   prog: 'pop', progCapo: 0, progBpm: 90, progStrum: 'beats', progClick: true, progLoop: true, progGenre: 'classic', progStart: 0,
-  timers: {}, midiOn: false, midiSound: false, autoNext: true, skipLead: false, songId: 'four'
+  timers: {}, midiOn: false, midiSound: false, lookTime: 'auto', keySharp: "'", keyFlat: '-', skipLead: false, songId: 'four'
 };
 const state = {};
 for (const k of Object.keys(DEFAULTS)) state[k] = saved[k] !== undefined ? saved[k] : DEFAULTS[k];
@@ -33,6 +34,11 @@ if (!['guitar', 'electric', 'piano'].includes(state.inst)) state.inst = DEFAULTS
 // The piano became the default sound for both instruments (soundV 2). A sound saved before that was
 // almost always the old default, guitar, so it is reset to piano once; it can be changed back at the top.
 if (saved.soundV !== DEFAULTS.soundV) { state.inst = DEFAULTS.inst; state.soundV = DEFAULTS.soundV; }
+if (saved.lookTime === undefined && saved.autoNext === false) state.lookTime = 'next';   // the box this choice replaced was unticked
+// The keys typed after a note for ♯ and ♭. Other note letters, digits and the shortcuts R, N and M cannot be used.
+const accidentalKey = (k, flat) => typeof k === 'string' && [...k].length === 1 && !/[\s\da-hmnr/]/i.test(flat && k === 'b' ? '-' : k);
+if (!accidentalKey(state.keySharp, false) || !accidentalKey(state.keyFlat, true) || state.keySharp === state.keyFlat) Object.assign(state, { keySharp: DEFAULTS.keySharp, keyFlat: DEFAULTS.keyFlat });
+if (!LOOK_TIMES.includes(state.lookTime)) state.lookTime = DEFAULTS.lookTime;
 if (![1, 2].includes(state.scaleOct)) state.scaleOct = DEFAULTS.scaleOct;
 if (!['updown', 'up', 'down'].includes(state.scaleDir)) state.scaleDir = DEFAULTS.scaleDir;
 if (!['right', 'left', 'both'].includes(state.scaleHand)) state.scaleHand = DEFAULTS.scaleHand;
@@ -825,7 +831,8 @@ function timerSetting(key) {
   const t = state.timers[key] || {}, sec = Math.round(+t.sec);
   return { on: !!t.on, sec: sec >= TIMER.min && sec <= TIMER.max ? sec : TIMER.def };
 }
-// cfg = { prefix, page, subs (optional), key(), waiting(), timeUp(), next() }
+// cfg = { prefix, page, subs (optional), key(), waiting(), timeUp(), next(), look() (optional) }
+// look(): how many seconds the answer stays, Infinity to wait for the user.
 // waiting(): a task is on screen and not answered yet. timeUp(): count it as wrong, show the answer,
 // and return true if it was right after all.
 function makeTimer(cfg) {
@@ -839,13 +846,17 @@ function makeTimer(cfg) {
     T.iv = setInterval(tick, 100);
     T.draw();
   }
+  function pause(ok) {
+    const s = cfg.look ? cfg.look() : ok ? TIMER.pauseRight : TIMER.pauseWrong;
+    if (s === Infinity) T.cancel(); else run('pause', s);
+  }
   function tick() {
     if (!here()) { T.cancel(); return; }   // the page was left: no time runs out unseen
     if (performance.now() < T.end) { T.draw(); return; }
     if (T.phase === 'running') {
       stopTicking(); T.phase = 'timeup';
       const ok = cfg.timeUp();   // true only when marks placed on the neck turn out right
-      run('pause', ok ? TIMER.pauseRight : TIMER.pauseWrong);
+      pause(ok);
     } else { T.cancel(); cfg.next(); }
   }
   T.cancel = () => { stopTicking(); T.phase = 'idle'; T.draw(); };
@@ -855,7 +866,7 @@ function makeTimer(cfg) {
     if (s.on && cfg.waiting()) run('running', s.sec); else T.cancel();
   };
   // Answered in time: stop counting and go on after a look at the answer
-  T.answered = ok => { if (T.phase === 'running') run('pause', ok ? TIMER.pauseRight : TIMER.pauseWrong); };
+  T.answered = ok => { if (T.phase === 'running') pause(ok); };
   T.draw = () => {
     const box = id('Countdown');
     box.hidden = T.phase === 'idle';
@@ -901,3 +912,41 @@ $$('[data-timer]').forEach(el => {
     <label class="check timer-sec" id="${p}TimerSecBox" hidden><input type="number" id="${p}TimerSec" min="${TIMER.min}" max="${TIMER.max}" step="1" inputmode="numeric" value="${TIMER.def}"> seconds per task</label>
     <div class="countdown" id="${p}Countdown" role="timer" aria-label="Time left for this task" hidden><span class="track"><i></i></span><span class="left"></span></div>`;
 });
+
+/* ================= TYPED ANSWERS =================
+   Notes, chords and numbers typed on the computer keyboard: F, then the user's own key for ♯ or ♭.
+   cfg = { box, opts(), many(), pick(value) }. box: id of the line that shows what is typed so far. */
+function makeTyper(cfg) {
+  const T = { buf: '', known: true, opts: cfg.opts, many: cfg.many };
+  const show = s => s.charAt(0).toUpperCase() + s.slice(1).replace(/#/g, '♯');
+  T.draw = () => {
+    const el = $(cfg.box);
+    if (!el) return;
+    el.hidden = !T.buf;
+    const acc = /[#♭]/.test(T.buf) ? '' : `, <kbd>${esc(state.keySharp)}</kbd> for ♯, <kbd>${esc(state.keyFlat)}</kbd> for ♭`;
+    el.innerHTML = !T.buf ? '' : `<b>${esc(show(T.buf))}</b> ${T.known ? `<kbd>Enter</kbd> to answer${acc}` : 'is not one of the choices'}`;
+  };
+  T.reset = () => { T.buf = ''; T.known = true; T.draw(); };
+  const send = picks => picks.forEach(v => cfg.pick(v));
+  // True when the key was used
+  T.key = e => {
+    const opts = cfg.opts();
+    if (!opts) return false;
+    if (T.buf && e.key === 'Backspace') { T.buf = T.buf.slice(0, -1); T.known = true; T.draw(); return true; }
+    if (T.buf && e.key === 'Enter') return T.enter();
+    const r = typeKey(T.buf, e.key, opts, { sharp: state.keySharp, flat: state.keyFlat }, cfg.many());
+    if (!r) return false;
+    T.buf = ''; send(r.picks);   // picking may draw the question again
+    T.buf = r.buf; T.known = r.known; T.draw();
+    return true;
+  };
+  T.enter = () => {
+    const picks = typedPick(T.buf, cfg.opts());
+    if (!picks.length) { T.known = false; T.draw(); return true; }
+    T.reset(); send(picks);
+    return true;
+  };
+  return T;
+}
+const typedOptions = options => { const names = options && typedNames(options.map(o => o.label)); return names && names.map((n, i) => ({ v: i, names: n })); };
+const typeHint = () => `<kbd>A</kbd> to <kbd>G</kbd> type a note, <kbd>${esc(state.keySharp)}</kbd> ♯, <kbd>${esc(state.keyFlat)}</kbd> ♭ &nbsp; `;

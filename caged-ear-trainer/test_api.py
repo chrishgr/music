@@ -142,6 +142,14 @@ def test_static_files_are_served(client):
     assert client.get("/static/nothing.js").status_code == 404
 
 
+def test_app_can_be_installed(client):
+    assert client.get("/sw.js").headers["content-type"].startswith("text/javascript")
+    r = client.get("/manifest.webmanifest")
+    assert r.headers["content-type"] == "application/manifest+json"
+    for icon in r.json()["icons"]:
+        assert client.get("/" + icon["src"]).headers["content-type"] == "image/png"
+
+
 def test_page_and_scripts_are_always_revalidated(client):
     # after an update the browser must not keep showing the old page from its cache
     for path in ["/", "/static/ui.js", "/static/style.css"]:

@@ -4,6 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Ear training, music theory and song understanding for guitar and piano, in the browser.">
 <title>Fretboard &amp; Keys</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1022" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="static/fonts/fonts.css">
 <link rel="stylesheet" href="static/style.css">
 
@@ -53,10 +58,23 @@
     </div>
   </div>
   <div class="field">
+    <span class="lbl">Typing notes</span>
+    <div class="acc-keys">
+      <label>Key for ♯ <input id="keySharp" maxlength="1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Key for ♭ <input id="keyFlat" maxlength="1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <p class="hint" id="accState" aria-live="polite"></p>
+  </div>
+  <div class="field">
     <span class="lbl">MIDI keyboard</span>
     <div class="btns"><button class="ghost" id="midiBtn">Connect a keyboard</button></div>
     <p class="hint" id="midiState" aria-live="polite"></p>
     <label class="check"><input type="checkbox" id="midiSound"> Play its notes through the app too</label>
+  </div>
+  <div class="field" id="f-install" hidden>
+    <span class="lbl">On this device</span>
+    <div class="btns"><button class="ghost" id="installBtn">Install the app</button></div>
+    <p class="hint">Gives the app its own icon and window. It also works without a network.</p>
   </div>
   <div class="field" id="f-profile">
     <label class="lbl" for="profileSel">Profile</label>
@@ -92,11 +110,22 @@
         <div id="prView"></div>
         <div class="slots" id="prSlots"></div>
         <div id="prAnswers"></div>
+        <p class="typed" id="prTyped" aria-live="polite" hidden></p>
         <div class="run-fb" id="prFeedback" aria-live="polite"></div>
         <div class="run-btns" id="prButtons"></div>
       </div>
       <div class="run-set">
-        <label class="check"><input type="checkbox" id="prAuto"> Go on by itself after a right answer</label>
+        <label class="check look">After a right answer, go on
+          <select id="prLook">
+            <option value="auto">when there is time to read it</option>
+            <option value="3">after 3 seconds</option>
+            <option value="5">after 5 seconds</option>
+            <option value="8">after 8 seconds</option>
+            <option value="12">after 12 seconds</option>
+            <option value="20">after 20 seconds</option>
+            <option value="30">after 30 seconds</option>
+            <option value="next">when I press Next</option>
+          </select></label>
         <label class="check" id="f-prLead"><input type="checkbox" id="prLead"> Leave out the key chords</label>
         <div data-timer="pr"></div>
       </div>
@@ -755,7 +784,8 @@
       <p class="prompt" id="guessPrompt">Press “New note” and choose the note you heard.</p>
       <div class="feedback" aria-live="polite" id="guessFeedback"></div>
       <div class="answers notes" id="guessAnswers"></div>
-      <p class="kbd"><kbd>N</kbd> new note &nbsp; <kbd>R</kbd> play again &nbsp; After answering, the buttons play their note in the same octave.</p>
+      <p class="typed" id="guessTyped" aria-live="polite" hidden></p>
+      <p class="kbd"><span id="guessKeys"></span><kbd>N</kbd> new note &nbsp; <kbd>R</kbd> play again &nbsp; After answering, the buttons play their note in the same octave.</p>
     </div>
   </section>
 

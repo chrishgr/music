@@ -10,7 +10,7 @@ note on the piano, and a click on a piano key shows every place on the neck with
 | Page | What it does |
 | --- | --- |
 | **Today** | The front page: the notes and chords of today's key to play with, today's session (four short parts made from what you need most), songs to repeat, the next lesson and your week |
-| **Practice** | 31 exercises with 111 levels in five areas: hear, understand songs, know the guitar neck, know the keys, read and spell. A round is ten questions. What you miss comes back more often, a level is passed at 85% of the last 20 answers, and the two answers you mix up most get a round of their own. For intervals, chord types, scales and notes in a key you can also choose the items yourself. After a wrong answer you hear your answer and then the right one, and every answer can be tapped to compare. Some exercises are answered on the neck, on the keys, on a MIDI keyboard or by singing |
+| **Practice** | 31 exercises with 111 levels in five areas: hear, understand songs, know the guitar neck, know the keys, read and spell. A round is ten questions. What you miss comes back more often, a level is passed at 85% of the last 20 answers, and the two answers you mix up most get a round of their own. For intervals, chord types, scales and notes in a key you can also choose the items yourself. After a wrong answer you hear your answer and then the right one, and every answer can be tapped to compare. You choose how long a right answer stays: long enough to read it (the default), 3 to 30 seconds, or until you press Next. A wrong answer stays until Next. Some exercises are answered on the neck, on the keys, on a MIDI keyboard or by singing |
 | **Songs** | Paste or write a chord chart. The app finds the key, says what each chord does (home, away, tension, colour), shows which parts repeat and how few bars there are to remember, and can move the song to another key or find a capo position with open grips. *Play* follows the chart in time. *By heart* hides the chords in five steps, then tests you part by part (tap, MIDI keyboard or guitar through the microphone) and says when to repeat the song |
 | **Learn** | Twelve short lessons with playable examples: eight on how songs are built, three on the guitar neck, one on the piano. The seven beginner lessons on first chords are here too |
 | **Tools** | The reference pages below, in one place |
@@ -43,6 +43,11 @@ The Play buttons sound like a **piano by default**, on both instruments. The cho
 Settings switches them to acoustic or electric guitar. The piano and the acoustic guitar are recorded notes; until they
 have loaded, and when the page is opened as a file, synthesised sounds are used.
 
+Answers can be **typed** on the computer keyboard, on the Practice page, in the song test and in *Guess the note*: `F`, `F'` for
+F♯, `D-` for D♭, `Em` for a chord, `3-` for ♭3 and `6` for vi. The keys for ♯ and ♭ are chosen under Settings; `#` always gives
+♯. A note is answered at once when no other choice begins the same way, and otherwise with Enter. Exercises that ask for places
+on the neck are answered by tapping.
+
 A **MIDI keyboard** can be connected under Settings (Chrome, Edge or Firefox; Safari has no MIDI). It answers *Build the
 chord*, *Play it back* and the song test, and its keys light up on the drawn piano. A digital piano such as the Yamaha
 P-225 is connected with a USB cable to its USB TO HOST port.
@@ -52,7 +57,7 @@ everything on the Practice page, Hit the note and Guess the note) has a **Timer*
 field for the seconds per task appears (30 by default, 3 to 600) with a countdown. When the time runs out,
 a task that has not been answered counts as a wrong answer and is saved as one. Marks already placed on the
 neck are checked as they are. The answer is shown and heard, and after a few seconds the next task comes by
-itself. An answer given in time also moves on by itself, so a timed round runs until the box is unticked.
+itself. On the Practice page it stays as long as you have chosen there, also after a wrong answer. An answer given in time also moves on by itself, so a timed round runs until the box is unticked.
 Each exercise keeps its own setting, and leaving the page stops the time. Hit the note only counts down
 while the microphone is on, since it cannot be answered without it.
 
@@ -76,6 +81,7 @@ German and Nordic (H for B natural, B for B flat). The root you choose is shared
 | `static/pictures.js` | Drawings shared by Practice, Songs and Learn |
 | `static/listening.js` | Chords from the microphone, for Jam and the song test |
 | `static/sounds/` | Recorded piano and guitar notes, with `CREDITS.txt` |
+| `manifest.webmanifest`, `sw.js`, `static/icons/` | What lets a phone install the page and use it without a network. `sw.js` lists every file in `static/`; add new files there (`verify_app.mjs` checks it) |
 | `static/main.js` | Start-up, and the controls every page shares |
 | `static/fonts/` | The two fonts (Atkinson Hyperlegible, Familjen Grotesk) as WOFF2 files with `fonts.css` and their SIL Open Font License texts, so the page needs nothing from other sites |
 | `app.py` | FastAPI backend that stores profiles, answers, practice time and goals in SQLite and serves the front end |
@@ -89,12 +95,19 @@ German and Nordic (H for B natural, B for B flat). The root you choose is shared
 | `gehor.db` | The SQLite database, created the first time the backend starts. It holds your profiles and stays on your computer: `.gitignore` keeps it out of the repository |
 | `../.github/workflows/pages.yml` | Publishes `index.html` and `static/` to GitHub Pages |
 
+## Install it on a phone
+
+Open <https://chrishgr.github.io/music/> in Chrome on Android and choose *Install app* (or *Add to Home screen*) in the
+menu, or *Install the app* under Settings. It gets its own icon, opens without the address bar and works without a network
+after the first visit. With a network the newest version is fetched each time it is opened. On an iPhone, use *Add to Home
+Screen* in Safari's share menu.
+
 ## Use it in the browser
 
 The page runs on its own, without Python: everything works from any static web host.
 It is published with GitHub Pages at <https://chrishgr.github.io/music/>. The workflow in
 `.github/workflows/pages.yml` runs when `index.html`, `static/` or the theory checks change on `main` (or by hand
-from the Actions tab): it runs the four `verify_*.mjs` checks, collects only `index.html` and `static/`, and deploys them.
+from the Actions tab): it runs the `verify_*.mjs` checks, collects only `index.html`, `sw.js`, `manifest.webmanifest` and `static/`, and deploys them.
 The Python backend, the tests and the database are never published. Without the backend, profiles,
 the practice log, songs and settings are kept in the browser they were made in. *Save a copy to a file* on the Profile page
 makes a copy that can be opened in another browser. There is no login and no sync between devices.
@@ -204,10 +217,11 @@ Profiles have no passwords. This is meant for one computer or a home network, no
 ## Tests
 
 ```bash
-pytest -q                 # backend and statistics: 52 tests
+pytest -q                 # backend and statistics: 53 tests
 node verify_notes.mjs     # theory, shapes, piano voicings, progressions, rhythm, sound and pitch detection: 9343 checks, about 20 seconds
 node verify_lessons.mjs   # beginner lessons, Jam and listening
 node verify_practice.mjs  # exercises, song analysis and what comes next
+node verify_app.mjs       # installing and use without a network
 node verify_profiles.mjs  # profiles in the browser against stats.py
 ```
 

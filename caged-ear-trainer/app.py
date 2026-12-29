@@ -461,6 +461,15 @@ def create_app(db_path: Path = DEFAULT_DB) -> FastAPI:
     def index():
         return FileResponse(BASE_DIR / "index.html")
 
+    # What lets a phone install the page; the service worker has to lie beside the page to cover it
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(BASE_DIR / "sw.js", media_type="text/javascript")
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        return FileResponse(BASE_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
     # Style sheet and scripts of the front end
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
