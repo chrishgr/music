@@ -9,18 +9,21 @@ note on the piano, and a click on a piano key shows every place on the neck with
 
 | Page | What it does |
 | --- | --- |
-| **Home** | The choice of main instrument (guitar or piano), one card per page, and how the pages fit together |
+| **Today** | The front page: the notes and chords of today's key to play with, today's session (four short parts made from what you need most), songs to repeat, the next lesson and your week |
+| **Practice** | 31 exercises with 111 levels in five areas: hear, understand songs, know the guitar neck, know the keys, read and spell. A round is ten questions. What you miss comes back more often, a level is passed at 85% of the last 20 answers, and the two answers you mix up most get a round of their own. For intervals, chord types, scales and notes in a key you can also choose the items yourself. After a wrong answer you hear your answer and then the right one, and every answer can be tapped to compare. Some exercises are answered on the neck, on the keys, on a MIDI keyboard or by singing |
+| **Songs** | Paste or write a chord chart. The app finds the key, says what each chord does (home, away, tension, colour), shows which parts repeat and how few bars there are to remember, and can move the song to another key or find a capo position with open grips. *Play* follows the chart in time. *By heart* hides the chords in five steps, then tests you part by part (tap, MIDI keyboard or guitar through the microphone) and says when to repeat the song |
+| **Learn** | Twelve short lessons with playable examples: eight on how songs are built, three on the guitar neck, one on the piano. The seven beginner lessons on first chords are here too |
+| **Tools** | The reference pages below, in one place |
 | **Scales** | Ten scales and modes on the whole neck or one five-fret position at a time. Play runs root to root through the position. *Chords in this scale* builds the triads or seventh chords on each degree, with Roman numerals; click one to hear it and see it inside the scale. In piano mode the scale is written out on a grand staff, right hand in the treble clef and left hand in the bass clef, with its key signature, accidentals and the fingering for both hands; Play runs it up, down or up and back down, over one or two octaves, with the right, the left or both hands, and the note that sounds lights up on the keys and in the notation. The neck areas are hidden then. Minor-type scales are spelled as their minor key (C♯ minor, not D♭ minor) |
 | **Chords** | Fourteen chord types with movable grips shown as chord diagrams. The chosen grip is what the neck, the piano and the Play buttons use. Links to the CAGED shapes and to the scales that contain the chord. In piano mode the diagrams are piano voicings instead: root position, every inversion in close position near middle C, and two hands with the root in octaves in the left hand. The chosen voicing is what the piano, the text and the Play buttons use |
 | **CAGED** | The five CAGED shapes for **major, minor, 7, m7 and maj7**, in neck order. *Compare with the major shape* marks which notes moved and lists the changes. A scale can be shown around the shape. *Play all five up the neck* lights each shape as it sounds. *Practice*: play a named shape on the neck, or name a shape that is shown |
 | **Triads** | Triads from any open chord with a capo (0 to 12) on any string set, in root position and both inversions. *Practice*: play a named triad or recognise one |
-| **Progressions** | Twelve well-known chord progressions (I–V–vi–IV, the 50s progression, ii–V–I, 12-bar blues, the Andalusian cadence and more) in any major or minor key. Choose a capo and the page shows the shapes to play; it also lists the capo positions where every chord is an open chord. *Play along* counts in one bar and strums the chords in time (once per bar, every beat, down and up, or the folk strum D DU UDU), with the current bar, grip and notes lit up. Loops can start on any of their chords. The **Acoustic Indie Folk-Pop** style (in the style of Vance Joy, Jonah Kagen, Sons of the East, Hollow Coves, Matthew Mole, Ocie Elliott, The Lumineers, Buffalo Traffic Jam, Henry and the Waiter, Jack and the Waiterman and Just Pete) has seven progressions with written-out voicings that show its spices: sus hammer-ons and pull-offs, anchor fingers on fret 3 of the B and e strings (G 320033, Cadd9 x32033, Em7 022033, Dsus4 xx0233), the borrowed iv, maj7 colours, falling bass lines with slash chords, the same loop started on vi or I, and G or C shapes with a capo. Its shapes stay fixed and the capo sets the key. In piano mode every chord gets a piano voicing with voice leading, the bass in the left hand and the inversion nearest the chord before in the right, and Play along plays those in the same rhythms; the capo is left out |
+| **Progressions** | Twelve well-known chord progressions (I–V–vi–IV, the 50s progression, ii–V–I, 12-bar blues, the Andalusian cadence and more) in any major or minor key. Choose a capo and the page shows the shapes to play; it also lists the capo positions where every chord is an open chord. *Play along* counts in one bar and strums the chords in time (once per bar, every beat, down and up, or the folk strum D DU UDU), with the current bar, grip and notes lit up. Under the bars the page says what the chosen chord does in the key, and *Learn it as a song* opens the progression on the Songs page. Loops can start on any of their chords. The **Acoustic Indie Folk-Pop** style (in the style of Vance Joy, Jonah Kagen, Sons of the East, Hollow Coves, Matthew Mole, Ocie Elliott, The Lumineers, Buffalo Traffic Jam, Henry and the Waiter, Jack and the Waiterman and Just Pete) has seven progressions with written-out voicings that show its spices: sus hammer-ons and pull-offs, anchor fingers on fret 3 of the B and e strings (G 320033, Cadd9 x32033, Em7 022033, Dsus4 xx0233), the borrowed iv, maj7 colours, falling bass lines with slash chords, the same loop started on vi or I, and G or C shapes with a capo. Its shapes stay fixed and the capo sets the key. In piano mode every chord gets a piano voicing with voice leading, the bass in the left hand and the inversion nearest the chord before in the right, and Play along plays those in the same rhythms; the capo is left out |
 | **Metronome** | A plain metronome (30–260 BPM, 2 to 7 beats per bar, up to four notes per click, accent, tap tempo, click volume) and eight guided exercises that set it up for you: subdivision ladder, gap click, click on 2 and 4, click on the offbeat, speed trainer, spider (the neck shows the note to play in time), burst, and one minute changes with your results kept in the browser |
-| **Ear training** | Intervals, or chord qualities, weighted towards the items you miss most |
 | **Tuner** | Tune the guitar, hit a target note with your voice or instrument, or guess a note by ear |
-| **Profile** | Only with the backend running. *Overview*: points and accuracy week by week, accuracy per exercise with its trend, and suggestions for what to practise next. *Summaries*: any day, week or month compared with the one before. *Goals*: daily, weekly and monthly goals that repeat, and long-term goals with a date. *Leaderboard*: profiles ranked by points this week, this month or overall, also per exercise |
+| **Profile** | *Log*: everything practised, day by day, with what was missed. *Overview*: points and accuracy week by week, accuracy per exercise with its trend, and suggestions for what to practise next. *Summaries*: any day, week or month compared with the one before. *Goals*: daily, weekly and monthly goals that repeat, and long-term goals with a date. *Leaderboard*: profiles ranked by points this week, this month or overall, also per exercise |
 
-The **main instrument**, chosen on the Home page, is drawn large at the top of the Scales, Chords and
+The **main instrument**, chosen under Settings, is drawn large at the top of the Scales, Chords and
 Progressions pages (and CAGED and Triads on the guitar), and the other one smaller further down.
 
 With the piano as main instrument (**piano mode**) the pages play the piano the way a pianist does, instead
@@ -33,14 +36,19 @@ of turning guitar grips into keys:
 - Scales writes the scale out on a grand staff with the key signature and the fingering for both hands, shows
   the fingers on the keys, and plays it up, down or both ways, over one or two octaves, with either or both hands.
 - The guitar neck further down still shows the guitar version, but it does not decide what the piano plays.
-- CAGED and Triads are about the guitar, so they are hidden: they leave the menu and the Home page, links to
-  them disappear, and their addresses lead to Home.
+- CAGED and Triads are about the guitar, so they are hidden: they leave the menu and the Tools page, links to
+  them disappear, and their addresses lead to Today.
 
-The Play buttons sound like a **piano by default**, on both instruments. The choice at the top of the page
-switches them to the guitar sound.
+The Play buttons sound like a **piano by default**, on both instruments. The choice under
+Settings switches them to acoustic or electric guitar. The piano and the acoustic guitar are recorded notes; until they
+have loaded, and when the page is opened as a file, synthesised sounds are used.
+
+A **MIDI keyboard** can be connected under Settings (Chrome, Edge or Firefox; Safari has no MIDI). It answers *Build the
+chord*, *Play it back* and the song test, and its keys light up on the drawn piano. A digital piano such as the Yamaha
+P-225 is connected with a USB cable to its USB TO HOST port.
 
 Every exercise (Play and Name the shape on the CAGED page, Play it and Recognise on the Triads page,
-both Ear training exercises, Hit the note and Guess the note) has a **Timer** box. When it is ticked, a
+everything on the Practice page, Hit the note and Guess the note) has a **Timer** box. When it is ticked, a
 field for the seconds per task appears (30 by default, 3 to 600) with a countdown. When the time runs out,
 a task that has not been answered counts as a wrong answer and is saved as one. Marks already placed on the
 neck are checked as they are. The answer is shown and heard, and after a few seconds the next task comes by
@@ -61,25 +69,35 @@ German and Nordic (H for B natural, B for B flat). The root you choose is shared
 | `static/theory.js` | Music theory, chord shapes, piano voicings and scales, sound synthesis and pitch detection. Pure functions, tested by `verify_notes.mjs` |
 | `static/ui.js` | Shared code: storage, sound with the notes lighting up, drawing of the neck, piano and chord diagrams, the page router and the practice drills |
 | `static/pages/*.js` | One file per page |
+| `static/harmony.js` | Reads chord charts, finds the key, explains each chord, finds patterns, transposes. Pure functions, tested by `verify_practice.mjs` |
+| `static/exercises.js` | Every exercise and its levels, and what comes next. Pure functions, tested by `verify_practice.mjs` |
+| `static/local-api.js` | Profiles without the backend: answers the same requests as `app.py` from data kept in the browser. `verify_profiles.mjs` compares its numbers with `stats.py` |
+| `static/midi.js` | A MIDI keyboard through the browser |
+| `static/pictures.js` | Drawings shared by Practice, Songs and Learn |
+| `static/listening.js` | Chords from the microphone, for Jam and the song test |
+| `static/sounds/` | Recorded piano and guitar notes, with `CREDITS.txt` |
 | `static/main.js` | Start-up, and the controls every page shares |
-| `static/fonts/` | The three fonts (Atkinson Hyperlegible, Bricolage Grotesque, JetBrains Mono) as WOFF2 files with `fonts.css` and their SIL Open Font License texts, so the page needs nothing from other sites |
+| `static/fonts/` | The two fonts (Atkinson Hyperlegible, Familjen Grotesk) as WOFF2 files with `fonts.css` and their SIL Open Font License texts, so the page needs nothing from other sites |
 | `app.py` | FastAPI backend that stores profiles, answers, practice time and goals in SQLite and serves the front end |
 | `stats.py` | Points, summaries, goal progress and suggestions. Pure functions with no database, tested by `test_stats.py` |
 | `requirements.txt` | Python packages for the backend and its tests |
 | `test_api.py` | Tests for the API (pytest) |
 | `test_stats.py` | Tests for `stats.py` with worked-out expected values (pytest) |
 | `verify_notes.mjs` | Tests for the theory, the chord shapes, the synthesized sound and the pitch detector (Node.js) |
+| `verify_lessons.mjs` | Tests for the beginner lessons, Jam and listening (Node.js) |
+| `verify_practice.mjs`, `verify_profiles.mjs` | Tests for the exercises and song analysis, and for profiles in the browser (Node.js; the last one also runs Python) |
 | `gehor.db` | The SQLite database, created the first time the backend starts. It holds your profiles and stays on your computer: `.gitignore` keeps it out of the repository |
 | `../.github/workflows/pages.yml` | Publishes `index.html` and `static/` to GitHub Pages |
 
 ## Use it in the browser
 
-The page runs on its own, without Python: everything except the Profile page works from any static web host.
+The page runs on its own, without Python: everything works from any static web host.
 It is published with GitHub Pages at <https://chrishgr.github.io/music/>. The workflow in
 `.github/workflows/pages.yml` runs when `index.html`, `static/` or the theory checks change on `main` (or by hand
-from the Actions tab): it runs `verify_notes.mjs`, collects only `index.html` and `static/`, and deploys them.
-The Python backend, the tests and the database are never published. Without the backend the page finds no
-`api/health`, hides the Profile tab and saves nothing; settings are kept in the browser as usual.
+from the Actions tab): it runs the four `verify_*.mjs` checks, collects only `index.html` and `static/`, and deploys them.
+The Python backend, the tests and the database are never published. Without the backend, profiles,
+the practice log, songs and settings are kept in the browser they were made in. *Save a copy to a file* on the Profile page
+makes a copy that can be opened in another browser. There is no login and no sync between devices.
 
 ## Run it
 
@@ -91,12 +109,12 @@ pip install -r requirements.txt
 uvicorn app:app --reload
 ```
 
-Open <http://localhost:8000>. The Profile page appears when the page finds the backend.
+Open <http://localhost:8000>. When the page finds the backend, profiles are kept in its database instead of in the browser.
 The API documentation is at <http://localhost:8000/docs>.
 
 The microphone (tuner) only works on a secure origin, and `localhost` counts as one.
 Without the backend, `python -m http.server 8000` also works, and so does opening `index.html` directly,
-but then nothing is saved to profiles, and from a file the browser may refuse the microphone.
+with profiles kept in the browser. From a file the browser may refuse the microphone.
 
 The backend tells the browser to check for a newer version on every load, so after `git pull` a normal
 reload shows the new version. Without the backend, the browser may show the old version from its cache
@@ -117,7 +135,8 @@ goals    (id, profile_id → profiles.id ON DELETE CASCADE,
 ```
 
 Every answer is stored as one attempt. `exercise` is one of `interval`, `chord`, `triad_play`,
-`triad_recognize`, `caged_play`, `caged_recognize`, `tuner_hit`, `tuner_guess`.
+`triad_recognize`, `caged_play`, `caged_recognize`, `tuner_hit`, `tuner_guess`, `song_recall` or the id of an exercise on
+the Practice page (`ANSWER_POINTS` in `stats.py` lists them all).
 
 A session is practice without answers: the metronome (`metronome`), one of its exercises (`drill`, with
 the exercise in `detail`), play-along on the Progressions page (`progressions`) and one minute changes
@@ -165,6 +184,8 @@ fortnights, exercises not practised for a week, few practice days, exercises nev
 | `GET /api/scoring` | The numbers of the points system |
 | `GET /api/profiles` | All profiles with attempts, correct answers, accuracy and points |
 | `POST /api/profiles` | Create a profile, body `{"name": "..."}` (1 to 40 characters, unique ignoring case) |
+| `PUT /api/profiles/{id}` | Rename a profile, body `{"name": "..."}` |
+| `GET /api/profiles/{id}/log?days=60` | What was practised, day by day, newest first |
 | `DELETE /api/profiles/{id}` | Delete a profile and everything saved for it |
 | `POST /api/attempts` | Save one answer |
 | `POST /api/sessions` | Save practice without answers, body `{"profile_id", "activity", "detail", "seconds", "bpm", "value"}` |
@@ -183,8 +204,11 @@ Profiles have no passwords. This is meant for one computer or a home network, no
 ## Tests
 
 ```bash
-pytest -q                 # backend and statistics: 50 tests
+pytest -q                 # backend and statistics: 52 tests
 node verify_notes.mjs     # theory, shapes, piano voicings, progressions, rhythm, sound and pitch detection: 9343 checks, about 20 seconds
+node verify_lessons.mjs   # beginner lessons, Jam and listening
+node verify_practice.mjs  # exercises, song analysis and what comes next
+node verify_profiles.mjs  # profiles in the browser against stats.py
 ```
 
 `verify_notes.mjs` loads `static/theory.js`, the same file the page uses, and checks it against

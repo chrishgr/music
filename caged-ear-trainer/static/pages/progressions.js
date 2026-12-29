@@ -127,6 +127,17 @@ function setCapo(capo) {
   save(); selectChord(PG.sel);
 }
 
+// The progression as a chart on the Songs page, where it can be taken apart, changed and learned by heart
+function progressionToSong() {
+  const prog = progNow(), bars = [];
+  progChords().forEach(c => { for (let b = Math.floor(c.beat / PG_BEATS); b < Math.ceil((c.beat + c.beats) / PG_BEATS); b++) (bars[b] = bars[b] || []).push(c.root + chordById(c.q).sym + (c.bass ? '/' + c.bass : '')); });
+  const id = newSongId();
+  songStore.data.songs.unshift({ id, title: `${prog.nick} in ${keyLabel(rootPc(), prog.mode)}`, chart: `[Verse]\n| ${bars.map(b => b.join(' ')).join(' | ')} |`, bpm: state.progBpm, beats: PG_BEATS });
+  songStore.write();
+  SG.tab = 'understand';
+  go('songs', id);
+}
+
 function renderProgressions() {
   const base = baseProg(), prog = progNow(), genre = progGenre(base), chords = progChords(), pc = rootPc(), piano = pianoMode();
   const capo = progCapo(prog), shown = piano ? 0 : capo;   // shown: the capo the text talks about (none on the piano)
@@ -187,6 +198,11 @@ function renderProgressions() {
   $('pgPhase').textContent = PG.now && PG.now.count ? `Count-in: ${PG.now.count}`
     : playing ? `Bar ${PG.now.bar + 1} of ${nBars}, beat ${PG.now.beat + 1}: ${c.symbol}${shown ? ` (play ${c.shapeSymbol})` : ''}. Next: ${next.symbol}`
     : `Click a chord or a ${piano ? 'voicing' : 'chord diagram'} to hear it. Play along starts with one bar of clicks.`;
+
+  // What the chord does in the key, with the same words as on the Songs page
+  const key = { root: keyName(pc, prog.mode), mode: prog.mode }, x = explain(c, key, next);
+  $('pgRole').className = 'pg-role r-' + x.role;
+  $('pgRole').innerHTML = `<p><span class="role"><i></i>${CHORD_ROLES[x.role]}</span> ${c.symbol} is ${x.num}. ${x.text}</p><button class="ghost" id="pgSong">Learn it as a song</button>`;
 
   // Capo helper
   let help;
@@ -267,6 +283,7 @@ PAGES.progressions = {
     $('pgClick').addEventListener('change', e => { state.progClick = e.target.checked; save(); });
     $('pgLoop').addEventListener('change', e => { state.progLoop = e.target.checked; save(); });
     $('pgPlay').addEventListener('click', playProgression);
+    onButton($('pgRole'), progressionToSong);
     onButton($('pgBars'), b => selectChord(+b.dataset.c));
     onButton($('pgBoxes'), b => selectChord(+b.dataset.i));
     STOP_HOOKS.push(() => { endSession(PG); if (PG.now) { PG.now = null; if (current && current.page === 'progressions') renderProgressions(); } });

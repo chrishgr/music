@@ -76,8 +76,9 @@ CREATE TABLE IF NOT EXISTS goals (
 );
 """
 
-Exercise = Literal["interval", "chord", "triad_play", "triad_recognize", "caged_play", "caged_recognize", "tuner_hit", "tuner_guess"]
-Activity = Literal["metronome", "drill", "progressions", "changes"]
+# The exercises and activities are listed once, in stats.py
+Exercise = Literal[tuple(stats.EXERCISES)]
+Activity = Literal[tuple(stats.ACTIVITIES)]
 Metric = Literal["points", "answers", "correct", "accuracy", "minutes", "days", "tempo", "changes"]
 Period = Literal["day", "week", "month", "until"]
 # The browser's offset from UTC in minutes, so days start at local midnight
@@ -298,6 +299,21 @@ def create_app(db_path: Path = DEFAULT_DB) -> FastAPI:
         profile_or_404(db, profile_id)
         db.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))  # attempts follow through ON DELETE CASCADE
         return Response(status_code=204)
+
+    @app.put("/api/profiles/{profile_id}", response_model=ProfileOut)
+    def rename_profile(profile_id: int, body: ProfileIn, db: sqlite3.Connection = Depends(get_db)):
+        profile_or_404(db, profile_id)
+        try:
+            db.execute("UPDATE profiles SET name = ? WHERE id = ?", (body.name, profile_id))
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="A profile with that name already exists.")
+        return profile_out(db.execute(PROFILE_TOTALS.format(extra_join="", where="WHERE p.id = ?"), (profile_id,)).fetchone())
+
+    @app.get("/api/profiles/{profile_id}/log")
+    def profile_log(profile_id: int, tz: int = Tz, days: int = Query(default=60, ge=1, le=400), db: sqlite3.Connection = Depends(get_db)):
+        """What was practised, day by day, newest first."""
+        profile_or_404(db, profile_id)
+        return stats.practice_log(load_answers(db, profile_id), load_sessions(db, profile_id), tz, days)
 
     @app.post("/api/attempts", status_code=201)
     def add_attempt(body: AttemptIn, db: sqlite3.Connection = Depends(get_db)):

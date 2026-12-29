@@ -1,15 +1,15 @@
-/* Profile: progress, summaries, goals and the points leaderboard. Only when the FastAPI backend is running;
-   without it the app works the same, but nothing is saved. The numbers come from stats.py on the server. */
-const API = { ok: false, checked: false, profile: null, profiles: [], confirmDelete: false, scoring: null };
+/* Profile: the practice log, progress, summaries, goals and the points leaderboard. With the FastAPI backend everything is
+   kept in its database, and without it in this browser (local-api.js answers the same requests with the same numbers). */
+const API = { ok: false, local: false, checked: false, profile: null, profiles: [], confirmDelete: false, scoring: null };
 const PROFILE_KEY = 'gehor-profile';
 const TZ = -new Date().getTimezoneOffset();   // minutes east of UTC, so the server counts days from local midnight
 const EXERCISES = {
-  interval: 'Intervals', chord: 'Chord qualities', triad_play: 'Play the triad', triad_recognize: 'Recognise the triad',
+  ...Object.fromEntries(PRACTICE.map(x => [x.id, x.name])), song_recall: 'Songs by heart', triad_play: 'Play the triad', triad_recognize: 'Recognise the triad',
   caged_play: 'Play the CAGED shape', caged_recognize: 'Name the CAGED shape', tuner_hit: 'Hit the note', tuner_guess: 'Guess the note'
 };
-const ACTIVITY_NAMES = { metronome: 'Metronome', drill: 'Metronome exercises', progressions: 'Play along', changes: 'One minute changes' };
+const ACTIVITY_NAMES = { metronome: 'Metronome', drill: 'Metronome exercises', progressions: 'Play along', changes: 'One minute changes', song: 'Playing songs' };
 const PAGE_OF = {
-  interval: '#/ear/intervals', chord: '#/ear/chords', triad_play: '#/triads/practice', triad_recognize: '#/triads/practice',
+  ...Object.fromEntries(PRACTICE.map(x => [x.id, '#/practice/' + x.id])), song_recall: '#/songs/all', song: '#/songs/all', triad_play: '#/triads/practice', triad_recognize: '#/triads/practice',
   caged_play: '#/caged/practice', caged_recognize: '#/caged/practice', tuner_hit: '#/tuner/hit', tuner_guess: '#/tuner/guess',
   metronome: '#/metronome/click', drill: '#/metronome/exercises', progressions: '#/progressions', changes: '#/metronome/exercises'
 };
@@ -27,6 +27,7 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const fmtDate = (s, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => parseDay(s).toLocaleDateString('en-GB', opts);
 
 async function api(path, opts = {}) {
+  if (API.local) return LocalApi.request(path, opts, TZ);
   const r = await fetch('api' + path + (path.includes('?') ? '&' : '?') + 'tz=' + TZ, { headers: { 'Content-Type': 'application/json' }, ...opts });
   if (!r.ok) {
     let detail = null;
@@ -37,30 +38,39 @@ async function api(path, opts = {}) {
   return r.status === 204 ? null : r.json();
 }
 
+// Nothing gets lost while no profile has been made: the first answer creates one, which can be renamed later
+function ensureProfile() {
+  if (API.profile || !API.local || API.profiles.length) return !!API.profile;
+  try { selectProfile(LocalApi.request('/profiles', { method: 'POST', body: JSON.stringify({ name: 'My practice' }) }, TZ).id, true); } catch (e) { return false; }
+  return true;
+}
 // Fire and forget: practice is never blocked by the network, and without a backend nothing is sent
 function logAttempt(exercise, item, answer, correct, cents = null) {
-  if (!API.ok || !API.profile) return;
+  if (!API.ok || !ensureProfile()) return;
   api('/attempts', { method: 'POST', body: JSON.stringify({ profile_id: API.profile, exercise, item, answer, correct, cents }) })
     .then(refreshProfiles).catch(() => {});
 }
 // Practice without right or wrong answers: the metronome, its exercises, play-along and One minute changes
 function logSession(activity, detail, seconds, bpm = null, value = null) {
-  if (!API.ok || !API.profile || !(seconds >= 1)) return;
+  if (!API.ok || !(seconds >= 1) || !ensureProfile()) return;
   api('/sessions', { method: 'POST', body: JSON.stringify({ profile_id: API.profile, activity, detail, seconds: Math.min(14400, Math.round(seconds)), bpm, value }) })
     .then(refreshProfiles).catch(() => {});
 }
 
 async function initBackend() {
-  try {
-    const r = await fetch('api/health');
-    API.ok = r.ok && (await r.json()).ok === true;
-  } catch (e) { API.ok = false; }
+  // Pages on github.io and files opened from the disk have no backend, so they are not asked
+  if (location.protocol !== 'file:' && !location.hostname.endsWith('.github.io')) {
+    try {
+      const r = await fetch('api/health');
+      API.ok = r.ok && (await r.json()).ok === true;
+    } catch (e) { API.ok = false; }
+  }
+  API.local = !API.ok;
+  if (API.local) try { LocalApi.request('/profiles', {}, TZ); API.ok = true; } catch (e) { API.ok = false; }   // the browser may refuse to store anything
   API.checked = true;
   if (!API.ok) { if (current && current.page === 'profile') rerender(); return; }
   try { API.profile = +localStorage.getItem(PROFILE_KEY) || null; } catch (e) { API.profile = null; }
   try { API.scoring = await api('/scoring'); } catch (e) { API.scoring = null; }
-  $('f-profile').hidden = false;
-  $('nav-profile').hidden = false;
   $('boardSel').innerHTML = '<option value="">All exercises</option>' + Object.entries(EXERCISES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   await refreshProfiles();
   if (current) rerender();   // the home page lists the profile page, and the profile page can now load
@@ -73,12 +83,17 @@ async function refreshProfiles() {
   $('profileSel').innerHTML = `<option value="">${API.profiles.length ? 'Choose profile' : 'No profiles yet'}</option>` +
     API.profiles.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   $('profileSel').value = API.profile ? String(API.profile) : '';
+  $('profileSel').disabled = !API.profiles.length;
   const me = API.profiles.find(p => p.id === API.profile);
-  $('profileScore').innerHTML = me ? `Points <b>${me.score}</b>, ${pctTxt(me.accuracy)} right` : 'Answers are not saved';
+  $('profileScore').innerHTML = me ? `<b>${num(me.score)}</b> points, ${pctTxt(me.accuracy)} right` : API.profiles.length ? 'Choose a profile, or your answers are not saved.' : 'A profile is made when you answer the first question.';
+  $('who').textContent = me ? me.name : 'Profile';
 }
 
-function selectProfile(id) {
+// carry: the new profile takes over what was remembered before there was one
+function selectProfile(id, carry = false) {
+  const before = carry ? practiceData() : null;
   API.profile = id; API.confirmDelete = false;
+  if (before) { PM.key = memoryKey(); PM.data = before; savePractice(); }
   try { if (id) localStorage.setItem(PROFILE_KEY, String(id)); else localStorage.removeItem(PROFILE_KEY); } catch (e) { /* optional */ }
 }
 
@@ -229,7 +244,7 @@ function suggestionHtml(s) {
 /* ================= OVERVIEW ================= */
 async function renderOverview(token) {
   const box = $('pfOverview');
-  if (!API.profile) { box.innerHTML = '<p class="hint">Choose a profile at the top, or create a new one. Your answers and practice time are saved to it from then on.</p>'; return; }
+  if (!API.profile) { box.innerHTML = '<p class="hint">No profile yet. Answer a question or create one here, and everything you practise is saved to it.</p>'; return; }
   let o;
   try { o = await api(`/profiles/${API.profile}/overview`); } catch (e) { box.innerHTML = `<p class="form-msg bad">${esc(e.message)}</p>`; return; }
   if (token !== PF.token) return;
@@ -239,7 +254,8 @@ async function renderOverview(token) {
   const wk = r => fmtDate(r.start, { day: 'numeric', month: 'short' });
   box.innerHTML = `
     <div class="pf-head"><h2>${esc(o.profile.name)}</h2>
-      <button class="ghost danger" id="delProfile">${API.confirmDelete ? 'Click again to delete the profile and everything saved in it' : 'Delete profile'}</button></div>
+      <div class="btns"><button class="ghost" id="renProfile">Rename</button><button class="ghost danger" id="delProfile">${API.confirmDelete ? 'Click again to delete the profile and everything saved in it' : 'Delete profile'}</button></div></div>
+    <form class="new-profile" id="renForm" hidden><div class="field"><label class="lbl" for="renName">New name</label><input id="renName" maxlength="40" value="${esc(o.profile.name)}"></div><button class="primary" type="submit">Save</button></form>
     <div class="tiles">
       ${tile(num(now.points), 'points this week', delta(now.points, last.points, { what: lastName }))}
       ${tile(num(o.score.total), 'points in total', `<span class="delta">#${o.rank.month.rank} of ${o.rank.month.of} this month</span>`)}
@@ -267,6 +283,20 @@ async function renderOverview(token) {
     <p class="hint">Your ${num(o.score.total)} points: ${num(o.score.answers)} for right answers, ${num(o.score.streaks)} for runs of right answers, ${num(o.score.practice)} for practice time and ${num(o.score.days)} for practice days. <a class="more" href="#/profile/leaderboard">How points work</a></p>`;
 }
 
+/* ================= THE LOG =================
+   Everything that was practised, day by day, with the newest first. */
+const logName = k => pageOf(k) ? `<a class="more" href="${pageOf(k)}">${esc(nameOf(k))}</a>` : esc(nameOf(k));
+async function renderLog(token) {
+  const box = $('pfLog');
+  if (!API.profile) { box.innerHTML = '<p class="hint">No profile is chosen, so there is nothing to show yet.</p>'; return; }
+  let days;
+  try { days = await api(`/profiles/${API.profile}/log?days=60`); } catch (e) { box.innerHTML = `<p class="form-msg bad">${esc(e.message)}</p>`; return; }
+  if (token !== PF.token) return;
+  if (!days.length) { box.innerHTML = '<p class="hint">Nothing here yet. Do a round on the Practice page or play a song, and it is written down here.</p>'; return; }
+  box.innerHTML = days.map(d => `<section class="log-day"><h3>${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><p class="soft">${[d.answers ? `${d.correct} of ${d.answers} right` : '', d.minutes ? minTxt(d.minutes) : ''].filter(Boolean).join(', ')}</p>
+    <ul>${d.exercises.map(r => `<li><b>${logName(r.exercise)}</b><span>${r.correct} of ${r.answers} right${r.missed.length ? `. Missed: ${r.missed.map(esc).join(', ')}` : ''}</span></li>`).join('')}${d.sessions.map(r => `<li><b>${logName(r.activity)}</b><span>${r.detail && r.detail !== nameOf(r.activity) ? esc(r.detail) + ', ' : ''}${minTxt(r.seconds / 60)}${r.best_bpm ? `, up to ${r.best_bpm} BPM` : ''}</span></li>`).join('')}</ul></section>`).join('');
+}
+
 /* ================= SUMMARIES ================= */
 function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -289,7 +319,7 @@ function shiftSummary(step) {
 async function renderSummary(token) {
   const box = $('pfSummary'), S = PF.summary;
   setPressed($('sumPeriod'), S.period);
-  if (!API.profile) { box.innerHTML = '<p class="hint">Choose a profile at the top to see its summaries.</p>'; return; }
+  if (!API.profile) { box.innerHTML = '<p class="hint">Choose a profile in Settings to see its summaries.</p>'; return; }
   let s;
   try { s = await api(`/profiles/${API.profile}/summary?period=${S.period}&day=${S.day || isoDay(new Date())}`); } catch (e) { box.innerHTML = `<p class="form-msg bad">${esc(e.message)}</p>`; return; }
   if (token !== PF.token) return;
@@ -377,7 +407,7 @@ function goalCard(g) {
 async function renderGoals(token) {
   const box = $('pfGoals');
   $('goalForm').hidden = !API.profile;
-  if (!API.profile) { box.innerHTML = '<p class="hint">Choose a profile at the top to set goals.</p>'; return; }
+  if (!API.profile) { box.innerHTML = '<p class="hint">Choose a profile in Settings to set goals.</p>'; return; }
   let goals;
   try { goals = await api(`/profiles/${API.profile}/goals`); } catch (e) { box.innerHTML = `<p class="form-msg bad">${esc(e.message)}</p>`; return; }
   if (token !== PF.token) return;
@@ -419,13 +449,17 @@ async function renderBoard(token) {
 
 /* ================= PAGE ================= */
 async function renderProfileTab(sub = current.sub) {
-  $('noBackend').hidden = API.ok || !API.checked;
+  $('pfWhere').textContent = !API.checked ? '' : !API.ok ? 'This browser does not let the app store anything, so answers cannot be saved.'
+    : API.local ? 'What you practise is saved here, in this browser. Save a copy to a file now and then, or to move it to another device.' : 'What you practise is saved on the server of this app.';
   $('newProfile').hidden = !API.ok;
+  $('pfFile').hidden = !API.local || !API.ok;
+  $('pfExport').disabled = !API.profile;
   $('page-profile').querySelector('.subtabs').hidden = !API.ok;
   $$('#page-profile .sub').forEach(el => { el.hidden = !API.ok || el.dataset.sub !== sub; });
   if (!API.ok) return;
   const token = ++PF.token;
   if (sub === 'overview') await renderOverview(token);
+  else if (sub === 'log') await renderLog(token);
   else if (sub === 'summary') await renderSummary(token);
   else if (sub === 'goals') await renderGoals(token);
   else await renderBoard(token);
@@ -434,7 +468,7 @@ async function renderProfileTab(sub = current.sub) {
 
 PAGES.profile = {
   title: 'Profile',
-  subs: ['overview', 'summary', 'goals', 'leaderboard'],
+  subs: ['overview', 'log', 'summary', 'goals', 'leaderboard'],
   init() {
     let resizing = null;
     addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (current && current.page === 'profile') drawCharts(); }, 150); });
@@ -457,6 +491,35 @@ PAGES.profile = {
       try { await api(`/profiles/${API.profile}`, { method: 'DELETE' }); selectProfile(null); await refreshProfiles(); renderProfileTab(); }
       catch (err) { $('newMsg').className = 'form-msg bad'; $('newMsg').textContent = err.message; }
     });
+    // Rename, and a copy of a local profile as a file
+    $('pfOverview').addEventListener('click', e => { if (e.target.closest('#renProfile')) { $('renForm').hidden = false; $('renName').select(); } });
+    $('pfOverview').addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api(`/profiles/${API.profile}`, { method: 'PUT', body: JSON.stringify({ name: $('renName').value.trim() }) }); await refreshProfiles(); renderProfileTab(); }
+      catch (err) { $('newMsg').className = 'form-msg bad'; $('newMsg').textContent = err.message; }
+    });
+    $('pfExport').onclick = () => {
+      const file = { ...LocalApi.backup(API.profile), practice: practiceData(), songs: songStore.data };
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' })), download: `fretboard-keys ${isoDay(new Date())}.json` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      $('newMsg').className = 'form-msg good'; $('newMsg').textContent = 'The copy is in your downloads. It holds this profile and your songs.';
+    };
+    $('pfImport').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      const msg = $('newMsg');
+      try {
+        let file; try { file = JSON.parse(await f.text()); } catch (x) { throw new Error('This file is not a profile from Fretboard & Keys.'); }
+        const p = LocalApi.restore(file), clean = cleanMemory(file.practice);
+        selectProfile(p.id);
+        PM.key = memoryKey(); PM.data = clean; savePractice();
+        const have = songStore.data;   // songs that are not here already
+        for (const s of Array.isArray(file.songs && file.songs.songs) ? file.songs.songs.slice(0, 500) : []) if (s && /^s[a-z0-9]{4,24}$/.test(s.id) && typeof s.chart === 'string' && !songById(s.id)) have.songs.push({ id: s.id, title: String(s.title || 'Song').slice(0, 80), chart: s.chart.slice(0, 20000), bpm: Math.max(30, Math.min(240, +s.bpm || 96)), beats: [2, 3, 4, 6].includes(+s.beats) ? +s.beats : 4 });
+        songStore.write();
+        await refreshProfiles(); renderProfileTab();
+        msg.className = 'form-msg good'; msg.textContent = `${p.name} is back, and it is chosen now.`;
+      } catch (err) { msg.className = 'form-msg bad'; msg.textContent = err.message; }
+    };
     // Summaries
     onButton($('sumPeriod'), b => { PF.summary.period = b.dataset.v; renderProfileTab(); });
     $('sumPrev').addEventListener('click', () => shiftSummary(-1));

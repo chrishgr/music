@@ -49,6 +49,28 @@ def test_invalid_names(client, name):
     assert client.post("/api/profiles", json={"name": name}).status_code == 422
 
 
+def test_rename_profile(client):
+    pid, other = make_profile(client, "Christian"), make_profile(client, "Ada")
+    attempt(client, pid)
+    r = client.put(f"/api/profiles/{pid}", json={"name": "Chris"})
+    assert r.status_code == 200
+    assert (r.json()["name"], r.json()["attempts"]) == ("Chris", 1)     # the answers stay with the profile
+    assert client.put(f"/api/profiles/{other}", json={"name": "chris"}).status_code == 409
+    assert client.put(f"/api/profiles/{pid}", json={"name": " "}).status_code == 422
+    assert client.put("/api/profiles/999", json={"name": "Nobody"}).status_code == 404
+
+
+def test_log_lists_only_own_practice(client):
+    pid, other = make_profile(client, "Christian"), make_profile(client, "Ada")
+    attempt(client, pid, exercise="song_recall", item="V", correct=False)
+    attempt(client, pid, exercise="song_recall", item="I")
+    attempt(client, other, exercise="interval")
+    days = client.get(f"/api/profiles/{pid}/log").json()
+    assert "song_recall" in str(days) and "interval" not in str(days)
+    assert client.get("/api/profiles/999/log").status_code == 404
+    assert client.get(f"/api/profiles/{pid}/log?days=0").status_code == 422
+
+
 def test_attempts_and_stats(client):
     pid = make_profile(client)
     for ok in [True, True, False, True, True, True]:

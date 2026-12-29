@@ -22,7 +22,7 @@ const DEFAULTS = {
   triShape: 'G', capo: 0, triSet: '3', triPos: 0, triAuto: true, pType: 'play', pRandCapo: true,
   bpm: 80, beats: 4, subdiv: 1, accent: true, clickVol: 0.8, drill: 'ladder', drillSet: {}, omcLog: {},
   prog: 'pop', progCapo: 0, progBpm: 90, progStrum: 'beats', progClick: true, progLoop: true, progGenre: 'classic', progStart: 0,
-  timers: {}
+  timers: {}, midiOn: false, midiSound: false, autoNext: true, skipLead: false, songId: 'four'
 };
 const state = {};
 for (const k of Object.keys(DEFAULTS)) state[k] = saved[k] !== undefined ? saved[k] : DEFAULTS[k];
@@ -71,7 +71,42 @@ function ctx() {
   if (audio.ctx.state === 'suspended') audio.ctx.resume();
   return audio.ctx;
 }
+/* Recorded notes for the piano and the acoustic guitar (static/sounds, see CREDITS.txt there): one for every third
+   half step, moved to the notes between by playing it a little faster or slower. They load while the page is read,
+   and the synthesised sounds below take over until then, and when the page is opened as a file. */
+const SAMPLE_NOTES = {
+  piano: ['C2', 'Ds2', 'Fs2', 'A2', 'C3', 'Ds3', 'Fs3', 'A3', 'C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5', 'A5', 'C6'],
+  guitar: ['E2', 'G2', 'As2', 'Cs3', 'E3', 'G3', 'As3', 'Cs4', 'E4', 'G4', 'As4', 'Cs5']
+};
+const SAMPLE_LEVEL = 0.125;   // every note is brought to this loudness, which the synthesised sounds have too
+const sampled = { piano: new Map(), guitar: new Map(), loading: {} };
+const sampleMidi = name => ({ C: 0, Cs: 1, Ds: 3, E: 4, Fs: 6, G: 7, A: 9, As: 10 })[name.slice(0, -1)] + 12 * (+name.slice(-1) + 1);
+function readySample(buf) {
+  const x = buf.getChannelData(0), sec = Math.min(x.length, buf.sampleRate);
+  let peak = 0, sum = 0;
+  for (let i = 0; i < sec; i++) { peak = Math.max(peak, Math.abs(x[i])); sum += x[i] * x[i]; }
+  let on = 0;
+  while (on < sec && Math.abs(x[on]) < peak * 0.08) on++;   // the silence before the note would make it late
+  return { buf, offset: Math.max(0, on / buf.sampleRate - 0.004), gain: SAMPLE_LEVEL / (Math.sqrt(sum / sec) || 1) };
+}
+function loadSamples(inst) {
+  if (!SAMPLE_NOTES[inst] || typeof OfflineAudioContext === 'undefined' || location.protocol === 'file:') return Promise.resolve();
+  if (!sampled.loading[inst]) {
+    const dec = new OfflineAudioContext(1, 1, 44100);
+    sampled.loading[inst] = Promise.all(SAMPLE_NOTES[inst].map(n => fetch(`static/sounds/${inst}/${n}.mp3`)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => dec.decodeAudioData(b)).then(buf => [sampleMidi(n), readySample(buf)])))
+      .then(all => { all.forEach(([m, x]) => sampled[inst].set(m, x)); })   // all or none, so a phrase never mixes the two sounds
+      .catch(() => { sampled.loading[inst] = null; });
+  }
+  return sampled.loading[inst];
+}
 function buffer(m, inst) {
+  if (sampled[inst] && sampled[inst].size) {
+    let near = null;
+    for (const k of sampled[inst].keys()) if (near === null || Math.abs(k - m) < Math.abs(near - m)) near = k;
+    return { ...sampled[inst].get(near), rate: Math.pow(2, (m - near) / 12) };
+  }
   const key = inst + m;
   if (!audio.cache.has(key)) {
     const c = ctx();
@@ -90,24 +125,47 @@ function atTime(when, fn) {
 }
 // Run fn when a note scheduled `sec` seconds from now starts to sound
 const later = (sec, fn) => atTime(ctx().currentTime + 0.03 + sec, fn);
-function startBuffer(b, when, gain) {
+// `dur` is how long the note is held, in seconds; without it the note rings until it dies away by itself
+function startBuffer(b, when, gain, dur = null) {
   const c = ctx(), src = c.createBufferSource(), g = c.createGain();
   src.buffer = b.buf;
   src.playbackRate.value = b.rate;   // fine-tunes the pluck to the exact target pitch
-  g.gain.value = gain;
+  const t0 = Math.max(when, c.currentTime);
+  g.gain.value = gain * (b.gain || 1);
   src.connect(g); g.connect(audio.master);
-  src.start(Math.max(when, c.currentTime));
+  src.start(t0, b.offset || 0);
+  if (dur !== null) {
+    g.gain.setValueAtTime(gain * (b.gain || 1), t0 + dur);
+    g.gain.setTargetAtTime(0, t0 + dur, 0.07);
+    src.stop(t0 + dur + 0.6);
+  }
   audio.live.push(src);
   src.onended = () => { audio.live = audio.live.filter(s => s !== src); };
 }
 // Play MIDI note m at the audio-clock time `when`. `where` decides what lights up on the neck when it sounds:
 // 'string:fret' for one place, '*' for every place the note can be played, null for the piano only.
-function playAt(m, when, inst = state.inst, where = null, vol = 1) {
-  startBuffer(buffer(m, inst), when, (inst === 'guitar' ? 0.55 : 1) * vol);
+function playAt(m, when, inst = state.inst, where = null, vol = 1, dur = null) {
+  startBuffer(buffer(m, inst), when, (inst === 'guitar' ? 0.7 : 1) * vol, dur);
   atTime(when, () => flash(m, where));
 }
 // Play MIDI note m `at` seconds from now
 function play(m, at = 0, inst = state.inst, where = null, vol = 1) { playAt(m, ctx().currentTime + 0.03 + at, inst, where, vol); }
+// Play the sounds of a question (exercises.js) or a song: { t, n, d, v }, or { t, click }. onEvent(i) runs as each one starts.
+// Returns the seconds until the last one has ended.
+function playEvents(evs, { at = 0, inst = state.inst, onEvent = null, where = null } = {}) {
+  const t0 = ctx().currentTime + 0.06 + at;
+  let end = 0;
+  evs.forEach((e, i) => {
+    if (e.click) clickAt(e.click, t0 + e.t, 0.6);
+    else {
+      const roll = inst === 'piano' ? 0.004 : 0.022, vol = (e.v || 1) * (e.n.length > 1 ? Math.max(0.5, 1.05 - e.n.length * 0.1) : 1);
+      e.n.forEach((m, k) => playAt(m, t0 + e.t + k * roll, inst, where, vol, e.d));
+    }
+    if (onEvent) atTime(t0 + e.t, () => onEvent(i));
+    end = Math.max(end, e.t + (e.d || 0));
+  });
+  return at + end;
+}
 // Metronome click. An accent on beat 1 is higher than the other beats, and subdivisions are softer.
 const CLICKS = { accent: [1650, 1], beat: [1100, 0.75], sub: [820, 0.38] };
 function clickAt(kind, when, vol = state.clickVol) {
@@ -235,7 +293,7 @@ const rootPc = () => parseNote(state.root).pc;
 
 // The text inside a dot follows the Labels choice: note name, degree (1 b3 5), interval (R m3 P5) or shape name
 function labelOf(item) {
-  if (item.label) return item.label;   // a fixed label, such as a finger number
+  if (item.label !== undefined) return item.label;   // a fixed label, such as a finger number
   const mode = state.labels === 'shape' && (!item.shapeName || pianoMode()) ? 'name' : state.labels;   // shape names belong to the capo
   return mode === 'interval' ? ivFmt(item.iv) : mode === 'quality' ? intervalName(item.iv) : mode === 'shape' ? item.shapeName : item.name;
 }
@@ -521,11 +579,13 @@ function renderLabelPickers() {
    { title, subs, init(), render(sub), leave(), keys(e, sub), onNeck(key, midi) }. */
 const PAGES = {};
 const OLD_HASHES = { fretboard: 'caged', fb: 'caged' };
+// The old Ear training page became part of Practice
+const MOVED = { 'ear': 'practice/all', 'ear/intervals': 'practice/interval', 'ear/chords': 'practice/chord' };
 let current = null;
 function parseHash() {
   // Without an address (a plain bookmark of the app), open the page that was used last
-  if (!location.hash.replace('#', '')) return { page: state.page, sub: '' };
-  const [page = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!location.hash.replace('#', '')) return { page: state.page === 'ear' ? 'practice' : state.page, sub: '' };
+  const old = location.hash.replace(/^#\/?/, ''), [page = '', sub = ''] = (MOVED[old] || old).split('/');
   return { page: OLD_HASHES[page] || page || 'home', sub };
 }
 function go(page, sub) { location.hash = '#/' + (page === 'home' ? '' : page + (sub ? '/' + sub : '')); }
@@ -547,8 +607,11 @@ function route() {
   state.page = page;
   save();
   for (const id of Object.keys(PAGES)) $('page-' + id).hidden = id !== page;
-  $$('#nav a').forEach(a => { if (a.dataset.page === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('#nav a, #toolNav a').forEach(a => { if (a.dataset.page === page || (a.dataset.group === 'tools' && TOOL_PAGES.includes(page))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const el = $('page-' + page);
+  $('toolNav').hidden = !TOOL_PAGES.includes(page) || page === 'tools';
+  const tool = $('toolNav').querySelector('[aria-current]');
+  if (tool) $('toolNav').scrollLeft = tool.offsetLeft - 60;   // on a phone the row is wider than the screen
   $$('.subtabs a', el).forEach(a => { if (a.dataset.sub === sub) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $$('.sub', el).forEach(s => { s.hidden = s.dataset.sub !== sub; });
   const canonical = '#/' + (page === 'home' ? '' : page + (P.subs ? '/' + sub : ''));
@@ -574,6 +637,7 @@ function rerender() {
    data-mode="guitar" or data-mode="piano" shows only in that mode. */
 const pianoMode = () => state.mainInst === 'piano';
 const GUITAR_PAGES = ['caged', 'triads', 'jam'];
+const TOOL_PAGES = ['tools', 'scales', 'chords', 'caged', 'triads', 'progressions', 'jam', 'metronome', 'tuner'];
 function applyMode() { document.body.classList.toggle('piano-mode', pianoMode()); }
 function placeInstruments() {
   const el = $('page-' + current.page);
