@@ -34,6 +34,20 @@ function readSong(song) {
   const caps = capoChoices(unique), capo = pr.capo !== undefined && pr.capo <= 9 ? pr.capo : 0;
   return { song, key: to, original: key, ranked, sections, chords, unique, flat, patterns, letterOf, caps, capo, beats: song.beats || 4, bpm: pr.bpm || song.bpm || 96, problems: parsed.problems };
 }
+// The tune of a song that was hummed, moved to the key the song is shown in, or null
+function songTune(S) {
+  const t = cleanTune(S.song.tune);
+  if (!t) return null;
+  const by = mod(pcOf(S.key.root) - pcOf(S.original.root) + 6, 12) - 6, pc = pcOf(t.key.root) + by, root = keyName(pc, t.key.mode), notes = t.notes.map(n => ({ ...n, m: n.m + by }));
+  return { notes, key: { root, mode: t.key.mode } };
+}
+function tuneHtml(S) {
+  const t = songTune(S);
+  if (!t) return '';
+  const chords = S.sections.flatMap(s => s.bars).flatMap((b, i) => b.map((c, j) => ({ b: i, i: j, at: chordStart(j, b.length, S.beats), text: symbolOf(c) })));
+  return `<section class="card-plain"><h3>The tune</h3><div class="btns"><button class="primary" id="sgTune">Play with chords</button><button class="ghost" data-stop>Stop</button><button class="ghost" id="sgHum">Change the notes</button></div>
+    <div class="tune-wrap" id="sgStaff">${tuneSvg(t.notes, t.key, S.beats, { width: Math.max(280, $('sgBox').clientWidth), chords })}</div></section>`;
+}
 const shapeOf = (c, capo) => capo ? { ...c, root: spellShape(c.root, capo), ...(c.bass ? { bass: spellShape(c.bass, capo) } : {}) } : c;
 const spellShape = (n, capo) => keyName(mod(pcOf(n) - capo, 12), 'major');
 function songGrip(c, capo) {
@@ -59,7 +73,7 @@ function renderSongList() {
   const own = songStore.data.songs;
   $('sgBox').innerHTML = `
     <div class="ex-intro"><div><h2>Songs</h2><p class="lede">Put in the chords of a song. You see how it is built, what each chord does, and how little there is to remember. Then you play it with the chart, and without.</p></div>
-      <a class="primary big btn" href="#/songs/new">Add a song</a></div>
+      <div class="btns"><a class="primary big btn" href="#/songs/new">Add a song</a><a class="ghost big btn" href="#/hum">Hum a tune</a></div></div>
     ${own.length ? `<h3>Your songs</h3><div class="song-grid">${own.map(songCard).join('')}</div>` : ''}
     <h3>${own.length ? 'Songs to practise with' : 'Start with one of these'}</h3><div class="song-grid">${SONG_LIBRARY.map(songCard).join('')}</div>`;
 }
@@ -131,7 +145,7 @@ function patternHtml(S, p) {
 }
 function understandHtml(S) {
   const pat = S.patterns, roles = ['home', 'away', 'tension', 'colour'].filter(r => S.flat.some((f, i) => explain(f.c, S.key, nextChord(S, i)).role === r));
-  return `
+  return `${tuneHtml(S)}
     <section class="card-plain"><h3>${pat.learn < pat.bars ? `${pat.bars} bars, but only ${pat.learn} to remember` : `${plural(pat.bars, 'bar')} to remember`}</h3>
       ${formHtml(S)}<ol class="patterns">${pat.found.map(p => patternHtml(S, p)).join('')}</ol></section>
     <section class="card-plain"><h3>What each chord does</h3>
@@ -152,6 +166,7 @@ function playHtml(S) {
       ${g ? `<div class="field"><label class="lbl" for="sgCapo">Capo</label><select id="sgCapo">${Array.from({ length: 8 }, (_, i) => `<option value="${i}"${S.capo === i ? ' selected' : ''}>${i ? `Fret ${i}` : 'None'}${S.caps.includes(i) ? ', open grips' : ''}</option>`).join('')}</select></div>` : ''}
       ${!g && SG.how === 'app' && !guitarSound() ? `<div class="field"><label class="lbl" for="sgPat">Accompaniment</label><select id="sgPat"><option value="">Plain chords</option>${COMP_PATTERNS.filter(p => p.beats === S.beats).map(p => `<option value="${p.id}"${songPrefs(S.song.id).pat === p.id ? ' selected' : ''}>${p.name}</option>`).join('')}</select></div>` : ''}
     </div>
+    ${S.song.tune && SG.how === 'app' ? `<label class="check"><input type="checkbox" id="sgWithTune"${songPrefs(S.song.id).tune === false ? '' : ' checked'}> Play the tune you hummed too</label>` : ''}
     ${!g && SG.how !== 'app' ? `<p class="hint">${SG.how === 'wait' ? 'Play each chord when you are ready. The song waits until it is right, then moves on.' : 'Play each chord as it comes. A chord that lasts several bars only has to be played once.'} Any octave and any inversion will do.</p>${earBar()}` : ''}
     <p class="now-line" id="sgNow" aria-live="off"></p>
     <div id="sgResult">${SG.result}</div>
@@ -171,6 +186,7 @@ function playSong(S) {
   let at = 0;
   bars.forEach(b => { b.v = voiced.slice(at, at += b.bar.length); });
   const pat = !useGuitar() && COMP_PATTERNS.find(p => p.id === songPrefs(S.song.id).pat && p.beats === S.beats), hits = pat ? compHits(bars.map(b => b.bar.map((c, i) => ({ c, v: b.v[i] }))), pat) : null;
+  const tune = SG.loop === 'all' && SG.tab === 'play' && songPrefs(S.song.id).tune !== false ? songTune(S) : null;
   SG.running = true;
   loadSamples(state.inst);
   startSession(SG, 'song', S.song.title.slice(0, 80), S.bpm);
@@ -182,6 +198,7 @@ function playSong(S) {
     if (k >= bars.length && SG.loop === 'all') { if (!beat) atTime(when, () => { if (SG.running) stopAll(); }); return; }
     const B = bars[k % bars.length], n = B.bar.length;
     clickAt('sub', when);
+    if (tune) { const from = (k * S.beats + beat) * 2; tune.notes.filter(x => x.t >= from && x.t < from + 2).forEach(x => playAt(x.m, when + (x.t - from) * len / 2, state.inst, null, 1, x.d * len / 2 * 0.97)); }
     const which = Math.min(n - 1, Math.floor(beat * n / S.beats)), first = beat === Math.ceil(which * S.beats / n), c = B.bar[which];
     if (guitarSound()) strumAt(songGrip(c, S.capo), when, state.inst, { gap: 0.014, vol: first ? 0.62 : 0.36 });
     else if (hits) hits.filter(h => h.bar === k % bars.length && Math.floor(h.t) === (k % bars.length) * S.beats + beat).forEach(h => h.notes.forEach(m => playAt(m, when + (h.t % 1) * len, 'piano', null, h.hand === 'L' ? 0.7 : 0.48, h.d * len * 0.95)));
@@ -489,17 +506,18 @@ PAGES.songs = {
       if (t.id === 'sgTempo') { songPrefs(current.sub).bpm = +t.value; $('sgTempoOut').textContent = t.value; if (SG.session) SG.session.bpm = +t.value; }
     });
     box.addEventListener('change', e => {
-      const t = e.target, pr = ['sgKey', 'sgTo', 'sgCapo', 'sgTempo', 'sgLoop', 'sgPat'].includes(t.id) ? songPrefs(current.sub) : null;
+      const t = e.target, pr = ['sgKey', 'sgTo', 'sgCapo', 'sgTempo', 'sgLoop', 'sgPat', 'sgWithTune'].includes(t.id) ? songPrefs(current.sub) : null;
       if (!pr) return;
       if (t.id === 'sgTempo') { songStore.write(); return; }
       stopAll(); SG.quiz = null; SG.result = ''; stopSongMic();
       if (t.id === 'sgPat') pr.pat = t.value;
+      if (t.id === 'sgWithTune') pr.tune = t.checked;
       if (t.id === 'sgKey') { pr.key = t.value; delete pr.to; delete pr.capo; }
       if (t.id === 'sgTo') { pr.to = t.value; delete pr.capo; }
       if (t.id === 'sgCapo') pr.capo = +t.value;
       if (t.id === 'sgLoop') SG.loop = t.value;
       songStore.write();
-      if (['sgCapo', 'sgLoop', 'sgPat'].includes(t.id)) drawTab(); else renderSong();
+      if (['sgCapo', 'sgLoop', 'sgPat', 'sgWithTune'].includes(t.id)) drawTab(); else renderSong();
       if ($(t.id)) $(t.id).focus({ preventScroll: true });
     });
     box.addEventListener('click', e => {
@@ -514,11 +532,17 @@ PAGES.songs = {
         return go('songs', 'all');
       }
       if (!S) return;
-      if (b.id === 'sgCopy') { const id = newSongId(); songStore.data.songs.unshift({ id, title: S.song.title.slice(0, 73) + ' (copy)', chart: S.song.chart, bpm: S.bpm, beats: S.beats }); songStore.write(); SG.draft = null; return go('songs', id + '-edit'); }
+      if (b.id === 'sgCopy') { const id = newSongId(); songStore.data.songs.unshift({ id, title: S.song.title.slice(0, 73) + ' (copy)', chart: S.song.chart, bpm: S.bpm, beats: S.beats, ...(S.song.tune ? { tune: S.song.tune } : {}) }); songStore.write(); SG.draft = null; return go('songs', id + '-edit'); }
       if (b.closest('#sgTabs')) { stopAll(); stopSongMic(); SG.tab = b.dataset.v; SG.quiz = null; SG.pick = null; return renderSong(); }
       if (b.id === 'sgPlay') return SG.running || SG.me ? stopAll() : SG.tab === 'play' && SG.how !== 'app' && !useGuitar() ? songByMe(S) : playSong(S);
       if (b.closest('#sgHow')) { stopAll(); SG.how = b.dataset.v; SG.result = ''; return drawTab(); }
       if (b.dataset.practise) { state.changeText = b.dataset.practise; save(); return go('piano', 'changes'); }
+      if (b.id === 'sgHum') return openHum(S.song);
+      if (b.id === 'sgTune') {
+        stopAll();
+        const t = songTune(S), evs = tuneEvents(t.notes, S.bpm, S.sections.flatMap(s => s.bars).map(b => ({ chords: b })), S.beats);
+        return void playEvents(evs, { onEvent: i => { if (evs[i].k !== undefined) lightTune($('sgStaff'), evs[i].k); } });
+      }
       if (b.id === 'sgQuiz') { stopAll(); SG.quiz = makeQuiz(S); sgTyper.reset(); drawTab(); window.scrollTo(0, 0); return; }
       if (b.id === 'sgQuizEnd') { stopAll(); stopSongMic(); SG.quiz = null; return drawTab(); }
       if (b.id === 'sgUndo') { SG.quiz.picks.pop(); return drawTab(); }

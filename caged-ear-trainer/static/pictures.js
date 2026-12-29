@@ -95,3 +95,94 @@ function chordRowHtml(chords, { key = null, sub = null, cls = () => '', button =
 /* The notes of a chord for the ear: as the main instrument would play it */
 const chordSound = (chords, beat = 1.1, t0 = 0) => state.mainInst === 'guitar' && state.inst !== 'piano'
   ? chords.map((c, i) => ({ t: t0 + i * beat, n: positionMidis(gripFor(c)), d: beat * 0.98, v: 0.8 })) : chordRow(chords, beat, t0);
+
+/* ---------- A tune on the staff ----------
+   notes: [{ m, t, d }] in half beats. Written in the treble clef with bar lines, ties over them, rests, the name of each note
+   below and the chords above. chords: a list of { b, i, of, text, on } (bar, place in the bar, how many there). Rows are as wide as the
+   page allows. Every note is a button (data-n), and so is every chord (data-chord-at). */
+const NOTE_LENGTHS = [8, 6, 4, 3, 2, 1];
+const LENGTH_WORDS = { 1: 'half a beat', 2: '1 beat', 3: '1½ beats', 4: '2 beats', 6: '3 beats', 8: '4 beats' };
+const lengthText = d => LENGTH_WORDS[d] || `${(d / 2).toString().replace('.5', '½')} beats`;
+// A length that starts at `at` in the bar as written notes: never across the bar line, and beats stay visible
+function writtenLengths(at, d, bar) {
+  const out = [];
+  while (d > 0) {
+    const room = Math.min(d, bar - at % bar), odd = at % 2, len = odd && room > 1 && room !== 3 ? 1 : NOTE_LENGTHS.find(x => x <= room);
+    out.push({ at, d: len }); at += len; d -= len;
+  }
+  return out;
+}
+function tuneSvg(notes, key, beats, { width = 700, chords = [], pick = -1, edit = false } = {}) {
+  const bar = beats * 2, bars = Math.max(1, Math.ceil(Math.max(...notes.map(n => n.t + n.d)) / bar), ...chords.map(c => c.b + 1));
+  const sig = keySignature(key.root, key.mode), sigW = sig ? sig.letters.length * 10 : 0, X = 6, head = 40 + sigW, unitMin = 20;
+  const perRow = Math.max(1, Math.min(4, Math.floor((width - head - X * 2) / (bar * unitMin + 14)))), unit = Math.max(9, (width - head - X * 2) / Math.min(perRow, bars) - 14) / bar, barW = bar * Math.min(unit, 34) + 14;
+  const spelled = notes.map(n => humSpell(n.m, key)), pieces = [];
+  notes.forEach((n, i) => writtenLengths(n.t, n.d, bar).forEach((p, k, all) => pieces.push({ ...p, i, first: !k, last: k === all.length - 1 })));
+  const acc = writtenAccidentals(pieces.map(p => spelled[p.i]), sig, pieces.map(p => Math.floor(p.at / bar)));
+  const lines = spelled.map(lineOf), hi = Math.max(38, ...lines), lo = Math.min(30, ...lines);
+  const top = (chords.length ? 34 : 8) + Math.max(14, (hi - 38) * 5 + 10), rowH = top + 40 + Math.max(16, (30 - lo) * 5 + 10) + 24, rows = Math.ceil(bars / perRow);
+  const rests = [];
+  let end = 0;
+  notes.forEach(n => { if (n.t > end) rests.push(...writtenLengths(end, n.t - end, bar)); end = n.t + n.d; });
+  if (end < bars * bar) rests.push(...writtenLengths(end, bars * bar - end, bar));
+  const xOf = at => { const b = Math.floor(at / bar); return X + head + (b % perRow) * barW + 15 + (at % bar) * Math.min(unit, 34); };
+  let s = '';
+  for (let r = 0; r < rows; r++) {
+    const y0 = r * rowH + top, n = Math.min(perRow, bars - r * perRow), W = X + head + n * barW, yOf = d => y0 + 40 - (d - 30) * 5;
+    for (let k = 0; k < 5; k++) s += `<line class="st-line" x1="${X}" x2="${W}" y1="${y0 + k * 10}" y2="${y0 + k * 10}"/>`;
+    s += `<g transform="translate(${X + 3} ${y0})"><path class="st-clef" d="${TREBLE_CLEF}"/><circle class="st-ink" cx="12.4" cy="50.2" r="2.6"/></g>`;
+    if (sig) sig.letters.forEach((l, k) => { s += accidentalSvg(sig.acc, X + 38 + k * 10, yOf((sig.acc > 0 ? STAFF.treble.sharps : STAFF.treble.flats)[k])); });
+    for (let k = 1; k <= n; k++) s += `<line class="st-bar${r === rows - 1 && k === n ? ' end' : ''}" x1="${X + head + k * barW}" x2="${X + head + k * barW}" y1="${y0}" y2="${y0 + 40}"/>`;
+    const here = p => Math.floor(Math.floor(p.at / bar) / perRow) === r;
+    rests.filter(here).forEach(p => {
+      const x = xOf(p.at);
+      if (p.d >= 4) s += `<rect class="st-ink" x="${x - 6}" y="${p.d === 8 ? y0 + 10 : y0 + 15}" width="12" height="5"/>`;
+      else if (p.d >= 2) s += `<path class="st-rest" d="M${x - 3},${y0 + 8} l7,8 c-5,3 -4,8 1,12 c-7,-3 -11,2 -5,8"/>`;
+      else s += `<circle class="st-ink" cx="${x - 2}" cy="${y0 + 14}" r="2.4"/><path class="st-rest" d="M${x - 2},${y0 + 16} c4,2 7,0 8,-4 L${x + 1},${y0 + 31}"/>`;
+      if (p.d === 3 || p.d === 6) s += `<circle class="st-ink" cx="${x + 11}" cy="${y0 + 15}" r="1.8"/>`;
+    });
+    // Two eighths in one beat share a beam
+    const mine = pieces.map((p, j) => ({ ...p, j })).filter(here), beam = new Map();
+    mine.forEach((p, k) => { const q = mine[k + 1]; if (p.d === 1 && p.at % 2 === 0 && q && q.d === 1 && q.at === p.at + 1) { beam.set(p.j, q); beam.set(q.j, p); } });
+    const stems = p => { const d = lines[p.i], q = beam.get(p.j), mid = q ? (d + lines[q.i]) / 2 : d; return mid < 34; };
+    const tipOf = p => { const up = stems(p), q = beam.get(p.j), ys = [yOf(lines[p.i]), ...(q ? [yOf(lines[q.i])] : [])]; return up ? Math.min(...ys) - 31 : Math.max(...ys) + 31; };
+    mine.forEach(p => {
+      const d = lines[p.i], y = yOf(d), x = xOf(p.at), up = stems(p), sx = up ? x + 5.8 : x - 5.8, tip = tipOf(p), q = beam.get(p.j);
+      let g = '';
+      if (edit) g += `<rect class="tn-hit" x="${x - 12}" y="${y0 - top + (chords.length ? 34 : 4)}" width="${Math.max(24, p.d * Math.min(unit, 34) - 2)}" height="${rowH - (chords.length ? 38 : 8)}" rx="8"/>`;
+      for (let L = 28; L >= d; L -= 2) g += `<line class="st-ledger" x1="${x - 10}" x2="${x + 10}" y1="${yOf(L)}" y2="${yOf(L)}"/>`;
+      for (let L = 40; L <= d; L += 2) g += `<line class="st-ledger" x1="${x - 10}" x2="${x + 10}" y1="${yOf(L)}" y2="${yOf(L)}"/>`;
+      if (acc[p.j] !== null && p.first) g += accidentalSvg(acc[p.j], x - 15, y);
+      g += `<ellipse class="tn-head${p.d >= 4 ? ' open' : ''}" cx="${x}" cy="${y}" rx="6" ry="4.3" transform="rotate(-18 ${x} ${y})"/>`;
+      if (p.d < 8) g += `<line class="tn-stem" x1="${sx}" x2="${sx}" y1="${y}" y2="${tip}"/>`;
+      if (p.d === 1 && !q) g += `<path class="tn-stem" d="M${sx},${tip} c1,${up ? 8 : -8} 9,${up ? 9 : -9} 6,${up ? 18 : -18}"/>`;
+      if (q && q.at > p.at) g += `<rect class="tn-beam" x="${sx - 0.8}" y="${tip - (up ? 0 : 4)}" width="${xOf(q.at) - x + 1.6}" height="4"/>`;
+      if (p.d === 3 || p.d === 6) g += `<circle class="tn-dot" cx="${x + 11}" cy="${d % 2 ? y : y - 5}" r="1.9"/>`;
+      if (!p.last || !p.first) {                                                            // a tie to the rest of the same note
+        const ty = up ? y + 8 : y - 8, c = up ? 7 : -7;
+        if (!p.last) { const far = Math.floor(p.at / bar) % perRow === perRow - 1 && (p.at + p.d) % bar === 0 ? W - 3 : xOf(p.at + p.d) - 3; g += `<path class="tn-tie" d="M${x + 3},${ty} Q${(x + far) / 2},${ty + c} ${far},${ty}"/>`; }
+        if (!p.first && Math.floor(p.at / bar) % perRow === 0 && p.at % bar === 0) g += `<path class="tn-tie" d="M${x - 14},${ty} Q${x - 8},${ty + c} ${x - 3},${ty}"/>`;
+      }
+      if (p.first) g += `<text class="tn-name" x="${x}" y="${y0 - top + rowH - 8}" text-anchor="middle">${spelled[p.i].name}</text>`;
+      const n = notes[p.i];
+      s += `<g class="tn${pick === p.i ? ' pick' : ''}" data-n="${p.i}"${edit && p.first ? ` role="button" tabindex="0" aria-pressed="${pick === p.i}" aria-label="${spelled[p.i].name}${spelled[p.i].octave}, ${lengthText(n.d)}"` : ''}>${g}</g>`;
+    });
+    chords.filter(c => Math.floor(c.b / perRow) === r).forEach(c => {
+      const x = X + head + (c.b % perRow) * barW + 6 + (c.at || 0) * Math.min(unit, 34), w = Math.max(38, c.text.length * 10 + 14);
+      s += `<g class="tn-ch${c.on ? ' pick' : ''}"${edit ? ` data-chord-at="${c.b}:${c.i}" role="button" tabindex="0" aria-pressed="${!!c.on}" aria-label="Bar ${c.b + 1}: ${c.text}"` : ''}><rect x="${x}" y="${y0 - top + 2}" width="${w}" height="28" rx="8"/><text x="${x + w / 2}" y="${y0 - top + 21}" text-anchor="middle">${c.text}</text></g>`;
+    });
+  }
+  const W = X * 2 + head + Math.min(perRow, bars) * barW;
+  return `<svg class="staff tune-staff" viewBox="0 0 ${W} ${rows * rowH}" width="${W}" height="${rows * rowH}" role="${edit ? 'group' : 'img'}" aria-label="${edit ? 'The notes of the tune' : `The notes of the tune: ${spelled.map(x => x.name).join(' ')}`}">${s}</svg>`;
+}
+// Where chord j of n in a bar begins, in half beats and on a whole beat, as on the Songs page
+const chordStart = (j, n, beats) => Math.ceil(j * beats / n) * 2;
+/* The sound of a tune, with its chords if there are any: events for playEvents(). A tune event carries k, the number of its note */
+function tuneEvents(notes, bpm, bars = null, beats = 4) {
+  const half = 30 / bpm, evs = notes.map((n, k) => ({ t: n.t * half, n: [n.m], d: n.d * half * 0.97, v: 1, k }));
+  if (bars) {
+    const flat = bars.flatMap((b, i) => b.chords.map((c, j, all) => { const at = k => chordStart(k, all.length, beats); return { c, t: i * beats * 2 + at(j), len: at(j + 1) - at(j) }; }));
+    voiceChords(flat.map(x => x.c)).forEach((v, i) => { const x = flat[i]; evs.push({ t: x.t * half, n: [v.bass, ...v.right], d: x.len * half * 0.97, v: 0.42 }); });
+  } else { const skip = notes[0].t * half; evs.forEach(e => { e.t -= skip; }); }
+  return evs.sort((a, b) => a.t - b.t);
+}
