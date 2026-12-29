@@ -11,9 +11,10 @@ note on the piano, and a click on a piano key shows every place on the neck with
 | --- | --- |
 | **Today** | The front page: the notes and chords of today's key to play with, today's session (four short parts made from what you need most), songs to repeat, the next lesson and your week |
 | **Practice** | 31 exercises with 111 levels in five areas: hear, understand songs, know the guitar neck, know the keys, read and spell. A round is ten questions. What you miss comes back more often, a level is passed at 85% of the last 20 answers, and the two answers you mix up most get a round of their own. For intervals, chord types, scales and notes in a key you can also choose the items yourself. After a wrong answer you hear your answer and then the right one, and every answer can be tapped to compare. You choose how long a right answer stays: long enough to read it (the default), 3 to 30 seconds, or until you press Next. A wrong answer stays until Next. Some exercises are answered on the neck, on the keys, on a MIDI keyboard or by singing |
-| **Songs** | Paste or write a chord chart. The app finds the key, says what each chord does (home, away, tension, colour), shows which parts repeat and how few bars there are to remember, and can move the song to another key or find a capo position with open grips. *Play* follows the chart in time. *By heart* hides the chords in five steps, then tests you part by part (tap, MIDI keyboard or guitar through the microphone) and says when to repeat the song |
+| **Songs** | Paste or write a chord chart. The app finds the key, says what each chord does (home, away, tension, colour), shows which parts repeat and how few bars there are to remember, and can move the song to another key or find a capo position with open grips. *Play* follows the chart in time, with an accompaniment pattern on the piano if you like. With the piano as main instrument you can play the song yourself: it waits for each right chord, or you play in time and see which chords were right, late or missed. *By heart* hides the chords in five steps, then tests you part by part (tap, MIDI keyboard, or guitar or piano through the microphone) and says when to repeat the song |
 | **Learn** | Twelve short lessons with playable examples: eight on how songs are built, three on the guitar neck, one on the piano. The seven beginner lessons on first chords are here too |
 | **Tools** | The reference pages below, in one place |
+| **Piano** | Played on your own piano, heard through the microphone, a MIDI cable or Bluetooth MIDI. *Patterns*: nine accompaniment patterns for both hands, one hand or the other, over well-known loops or a part of your own songs. *Chord changes*: how many changes in a minute, a tempo that climbs, and a list of your slowest changes. *Games*: note hunt, copycat, chord rain, find the chord, rhythm echo, keep the beat, loud and soft |
 | **Scales** | Ten scales and modes on the whole neck or one five-fret position at a time. Play runs root to root through the position. *Chords in this scale* builds the triads or seventh chords on each degree, with Roman numerals; click one to hear it and see it inside the scale. In piano mode the scale is written out on a grand staff, right hand in the treble clef and left hand in the bass clef, with its key signature, accidentals and the fingering for both hands; Play runs it up, down or up and back down, over one or two octaves, with the right, the left or both hands, and the note that sounds lights up on the keys and in the notation. The neck areas are hidden then. Minor-type scales are spelled as their minor key (C♯ minor, not D♭ minor) |
 | **Chords** | Fourteen chord types with movable grips shown as chord diagrams. The chosen grip is what the neck, the piano and the Play buttons use. Links to the CAGED shapes and to the scales that contain the chord. In piano mode the diagrams are piano voicings instead: root position, every inversion in close position near middle C, and two hands with the root in octaves in the left hand. The chosen voicing is what the piano, the text and the Play buttons use |
 | **CAGED** | The five CAGED shapes for **major, minor, 7, m7 and maj7**, in neck order. *Compare with the major shape* marks which notes moved and lists the changes. A scale can be shown around the shape. *Play all five up the neck* lights each shape as it sounds. *Practice*: play a named shape on the neck, or name a shape that is shown |
@@ -77,9 +78,11 @@ German and Nordic (H for B natural, B for B flat). The root you choose is shared
 | `static/harmony.js` | Reads chord charts, finds the key, explains each chord, finds patterns, transposes. Pure functions, tested by `verify_practice.mjs` |
 | `static/exercises.js` | Every exercise and its levels, and what comes next. Pure functions, tested by `verify_practice.mjs` |
 | `static/local-api.js` | Profiles without the backend: answers the same requests as `app.py` from data kept in the browser. `verify_profiles.mjs` compares its numbers with `stats.py` |
-| `static/midi.js` | A MIDI keyboard through the browser |
+| `static/midi.js` | A MIDI keyboard through the browser, on a cable or with Bluetooth MIDI |
+| `static/ear.js` | Listens to the user's piano, through the microphone or MIDI, and says when and what was played |
+| `static/piano.js` | Accompaniment patterns, judging of what was played, chord changes and the questions of the piano games |
 | `static/pictures.js` | Drawings shared by Practice, Songs and Learn |
-| `static/listening.js` | Chords from the microphone, for Jam and the song test |
+| `static/listening.js` | Notes, chords and strikes from the microphone, one part for the guitar and one for the piano |
 | `static/sounds/` | Recorded piano and guitar notes, with `CREDITS.txt` |
 | `manifest.webmanifest`, `sw.js`, `static/icons/` | What lets a phone install the page and use it without a network. `sw.js` lists every file in `static/`; add new files there (`verify_app.mjs` checks it) |
 | `static/main.js` | Start-up, and the controls every page shares |
@@ -221,6 +224,7 @@ pytest -q                 # backend and statistics: 53 tests
 node verify_notes.mjs     # theory, shapes, piano voicings, progressions, rhythm, sound and pitch detection: 9343 checks, about 20 seconds
 node verify_lessons.mjs   # beginner lessons, Jam and listening
 node verify_practice.mjs  # exercises, song analysis and what comes next
+node verify_piano.mjs     # chords and strikes heard from a piano, accompaniment patterns, judging, games, Bluetooth MIDI packets
 node verify_app.mjs       # installing and use without a network
 node verify_profiles.mjs  # profiles in the browser against stats.py
 ```
@@ -309,6 +313,14 @@ app also runs when `index.html` is opened directly from disk.
 - `makeTimer()` is the task timer shared by every exercise. A page tells it which task is waiting for an
   answer, what to do when the time runs out and how to make the next task; the timer counts down, counts
   the task as wrong and moves on. `makeDrill()` sets one up for the CAGED and Triads practice.
+- `static/piano.js` has the accompaniment patterns, the judging of what was played, the chord changes and the questions of
+  the games, as pure functions. `static/pages/piano.js` is the Piano page. `ear.js` listens for it, for the Songs page and for
+  "Build the chord" and "Play it back": `openEar({ wantAt, onStrike, onResult, onKey, onLevel })` works the same whether the
+  notes come through the microphone, a MIDI cable or Bluetooth MIDI. Through the microphone the app must know what to
+  expect: `chordFit()` in `listening.js` checks one chord, `chordAmong()` picks between several. It takes about half a second,
+  and the time that counts is the strike, not the answer. The app is quiet while it listens, unless the user has headphones.
+- Bluetooth MIDI goes through Web Bluetooth (`connectBle()` in `midi.js`), which Firefox and iPhone do not have. A piano
+  whose Bluetooth is for sound only needs an adapter.
 - `startClock()` is the metronome clock used by the Metronome and Progressions pages. It looks 0.12 s ahead
   and puts every click and strum on the audio clock (`playAt`, `clickAt`, `strumAt`), so the timing stays
   exact even while the page redraws. The rhythm rules themselves (which clicks sound in a beat, the speed

@@ -17,6 +17,7 @@ function practiceData() {
   d.own = d.own || {};       // the user's own choice of items for an exercise
   d.songs = d.songs || {};   // when each song should be repeated, see songs.js
   d.day = d.day || null;
+  d.piano = cleanPiano(d.piano);   // best results and chord changes, see piano.js
   if (first) oldEarStats(d);
   PM.key = key; PM.data = d;
   return d;
@@ -50,6 +51,7 @@ const levelDots = (ex) => `<span class="lv" role="img" aria-label="${ex.levels.f
 // Exercises with their own pages, listed with the ones here
 const ELSEWHERE = {
   guitar: [{ href: '#/caged/practice', name: 'CAGED shapes', text: 'Build a CAGED shape on the neck, or name the one you see.' }, { href: '#/triads/practice', name: 'Triads', text: 'Small three-note chords in every inversion, also with a capo.' }],
+  piano: [{ href: '#/piano/comp', name: 'Accompaniment patterns', text: 'Turn chords into a song with both hands. The app hears whether you are in time.' }, { href: '#/piano/changes', name: 'Chord changes', text: 'Time the changes that slow you down, and practise them with a tempo that climbs.' }, { href: '#/piano/games', name: 'Piano games', text: 'Seven games you play on your own piano, through the microphone or a cable.' }],
   ear: [{ href: '#/tuner/hit', name: 'Hit the note', text: 'Sing or play a note and hold it in tune. Needs a microphone.' }]
 };
 function renderPracticeList() {
@@ -109,7 +111,7 @@ function startRound(blocks, own = null) {
   $('prPrompt').focus({ preventScroll: true });
 }
 function endRound() {
-  clearTimeout(R.wait); prTimer.cancel(); stopSing();
+  clearTimeout(R.wait); prTimer.cancel(); stopSing(); stopPracticeMic();
   R.on = false; R.q = null;
   if (current.page === 'practice') { $('prRun').hidden = true; $('prDone').hidden = true; $('prList').hidden = false; }
 }
@@ -218,6 +220,33 @@ function echoNote(m) {
   } else { R.errors++; R.msg = m % 12 > q.answer[R.picks.length] % 12 ? 'Not that one. Listen again and try another.' : 'Not that one. Try another.'; }
   renderSlots(); $('prFeedback').innerHTML = R.msg ? `<p>${R.msg}</p>` : '';
 }
+
+/* ---------- Answering on a real instrument, through the microphone ----------
+   It can mishear, so the first wrong note or chord only gives a message. The second one counts. */
+const PMIC = { on: false, slip: null, k: 0 };
+const micAnswers = q => ['echo', 'keyset'].includes(q.mode);
+async function startPracticeMic() {
+  PMIC.on = true;
+  const ready = await openEar({
+    mic: true,
+    wantAt() {
+      const q = R.q;
+      if (!R.on || !q || R.answered || !micAnswers(q)) return null;
+      return q.mode === 'echo' ? R.picks.length < q.answer.length ? { id: ++PMIC.k, note: q.answer[R.picks.length] % 12 } : null : { id: ++PMIC.k, pcs: q.answer, allow: [] };
+    },
+    onResult(r) {
+      const q = R.q;
+      if (!q || R.answered || r.id !== PMIC.k || (q.mode === 'echo' && !r.ok && (r.m === undefined || r.m === null))) return;
+      if (r.ok) { PMIC.slip = null; if (q.mode === 'echo') echoNote(r.m); else { R.taps = new Set(q.view.reveal); checkKeys(q.view.reveal); } return; }
+      if (PMIC.slip !== q) { PMIC.slip = q; $('prFeedback').innerHTML = `<p>${heardText(r)} Once more?</p>`; return; }
+      PMIC.slip = null;
+      if (q.mode === 'echo') echoNote(r.m); else settle(false, null, heardText(r));
+    }
+  });
+  if (!ready) PMIC.on = false;
+  if (R.on && R.q) { if (!R.answered) renderRun(); if (!ready && EAR.trouble) $('prFeedback').innerHTML = `<p>${EAR.trouble}</p>`; }
+}
+function stopPracticeMic() { if (!PMIC.on) return; PMIC.on = false; PMIC.slip = null; closeEar(); }
 
 /* ---------- Singing ---------- */
 async function startSing() {
@@ -359,12 +388,13 @@ function renderRun() {
     ? `<button class="primary" data-act="next">${R.i >= B.n && R.b === R.blocks.length - 1 ? 'See how it went' : 'Next'}</button><button class="ghost" data-act="after">Hear it again</button>`
     : `${['sequence', 'taps', 'keyset'].includes(q.mode) ? `<button class="primary" data-act="check"${ready ? '' : ' disabled'}>Check</button>` : ''}
        ${q.play.length ? `<button class="ghost" data-act="again">Play again</button>` : ''}${q.lead && q.lead.length ? '<button class="ghost" data-act="key">Hear the key</button>' : ''}
+       ${micAnswers(q) ? `<button class="ghost" data-act="mic" aria-pressed="${PMIC.on}">${PMIC.on ? 'Listening. Stop' : 'Answer through the microphone'}</button>` : ''}
        <button class="ghost" data-act="show">Show me</button>`;
   $('f-prLead').hidden = !(q.lead && q.lead.length);
   prTyper.draw();
   const typed = prTyper.opts(), byNumber = typed && !/^[a-h]/.test(typed[0].names[0]);
   const n = q.options && !byNumber ? Math.min(9, q.options.length) : 0;
-  $('prKeys').innerHTML = `${typed && !R.answered ? (byNumber ? `type the number, <kbd>${esc(state.keySharp)}</kbd> ♯, <kbd>${esc(state.keyFlat)}</kbd> ♭ &nbsp; ` : typeHint()) : ''}${n ? `<kbd>1</kbd> to <kbd>${n}</kbd> answer &nbsp; ` : ''}<kbd>R</kbd> play again &nbsp; <kbd>Enter</kbd> ${R.answered ? 'next' : 'check'}${q.mode === 'keyset' || q.mode === 'echo' ? ` &nbsp; ${MIDI.state === 'on' && MIDI.inputs.length ? 'Your MIDI keyboard answers here.' : '<button class="linkbtn" data-midi>Answer from a MIDI keyboard</button>'}` : ''}`;
+  $('prKeys').innerHTML = `${typed && !R.answered ? (byNumber ? `type the number, <kbd>${esc(state.keySharp)}</kbd> ♯, <kbd>${esc(state.keyFlat)}</kbd> ♭ &nbsp; ` : typeHint()) : ''}${n ? `<kbd>1</kbd> to <kbd>${n}</kbd> answer &nbsp; ` : ''}<kbd>R</kbd> play again &nbsp; <kbd>Enter</kbd> ${R.answered ? 'next' : 'check'}${q.mode === 'keyset' || q.mode === 'echo' ? ` &nbsp; ${BLE.state === 'on' || MIDI.state === 'on' && MIDI.inputs.length ? 'Your MIDI keyboard answers here.' : '<button class="linkbtn" data-midi>Answer from a MIDI keyboard</button>'}` : ''}`;
 }
 
 /* ---------- After the round ---------- */
@@ -493,6 +523,7 @@ function act(what) {
   else if (what === 'check') checkAnswer();
   else if (what === 'again') hearQuestion(false);
   else if (what === 'key') hearQuestion(true);
+  else if (what === 'mic') { if (PMIC.on) { stopPracticeMic(); renderRun(); } else startPracticeMic(); }
   else if (what === 'show') giveUp();
 }
 function endRoundHere() { stopAll(); endRound(); if (current.sub === 'all') renderPracticeList(); else renderExercise(current.sub); }

@@ -4,7 +4,8 @@ const MAIN_HINT = {
   piano: 'The piano is drawn large, chords get piano voicings, and practice starts on the keys. The pages that are only about the guitar are left out.'
 };
 function renderMidi() {
-  $('midiState').textContent = midiText();
+  $('midiState').textContent = !['off', 'missing'].includes(BLE.state) ? bleText() : midiText();
+  $('bleBtn').hidden = !navigator.bluetooth || BLE.state === 'on';
   $('midiBtn').hidden = MIDI.state === 'on' || MIDI.state === 'missing';
   $('midiSound').checked = state.midiSound;
 }
@@ -21,7 +22,7 @@ function initSettings() {
   $('setBtn').onclick = () => openSettings($('settings').hidden);
   document.addEventListener('pointerdown', e => { if (!$('settings').hidden && !e.target.closest('#settings, #setBtn')) openSettings(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').hidden) { openSettings(false); $('setBtn').focus(); } });
-  $('midiBtn').onclick = connectMidi;
+  $('midiBtn').onclick = connectMidi; $('bleBtn').onclick = connectBle;
   // The keys typed after a note name for ♯ and ♭
   const accHint = bad => { $('accState').textContent = bad || `Type F${state.keySharp} for F♯ and D${state.keyFlat} for D♭. # always gives ♯.`; };
   [['keySharp', false], ['keyFlat', true]].forEach(([id, flat]) => {

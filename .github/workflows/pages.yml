@@ -15,6 +15,7 @@ on:
       - 'caged-ear-trainer/verify_notes.mjs'
       - 'caged-ear-trainer/verify_lessons.mjs'
       - 'caged-ear-trainer/verify_practice.mjs'
+      - 'caged-ear-trainer/verify_piano.mjs'
       - 'caged-ear-trainer/verify_profiles.mjs'
       - 'caged-ear-trainer/stats.py'
       - '.github/workflows/pages.yml'
@@ -44,6 +45,9 @@ jobs:
         working-directory: caged-ear-trainer
       - name: Check the exercises, the song analysis and what comes next
         run: node verify_practice.mjs
+        working-directory: caged-ear-trainer
+      - name: Check what the app hears from a piano, the patterns and the games
+        run: node verify_piano.mjs
         working-directory: caged-ear-trainer
       # The browser counts points and summaries itself when there is no backend; the numbers must be the ones stats.py gives
       - name: Check profiles kept in the browser against stats.py

@@ -2,7 +2,7 @@
    says what each chord does and which parts repeat. Three views of a song: Understand, Play and By heart.
    Songs the user adds are kept in this browser (fretboard-songs), and so are the choices of key, capo and tempo. */
 const SONG_STORE = 'fretboard-songs';
-const SG = { tab: 'understand', pick: null, now: null, running: false, loop: 'all', step: 0, quiz: null, session: null, mic: null, draft: null, confirm: false };
+const SG = { tab: 'understand', pick: null, now: null, running: false, loop: 'all', step: 0, quiz: null, session: null, mic: null, draft: null, confirm: false, how: 'app', me: null, result: '' };
 const songStore = (() => {
   let d = null;
   const read = () => {
@@ -140,16 +140,21 @@ function understandHtml(S) {
 }
 
 /* ================= PLAY ================= */
+const SONG_HOW = [['app', 'The app plays'], ['wait', 'I play, it waits for me'], ['time', 'I play in time']];
 function playHtml(S) {
   const g = useGuitar(), sub = g && S.capo ? 'shape' : 'roman';
   return `
+    ${g ? '' : `<div class="seg" id="sgHow" role="group" aria-label="Who plays">${SONG_HOW.map(([v, t]) => `<button data-v="${v}" aria-pressed="${SG.how === v}">${t}</button>`).join('')}</div>`}
     <div class="transport">
       <button class="primary big" id="sgPlay">${SG.running ? 'Stop' : 'Play'}</button>
       <div class="field"><label class="lbl" for="sgTempo">Tempo <output id="sgTempoOut">${S.bpm}</output></label><input type="range" id="sgTempo" min="40" max="180" value="${S.bpm}"></div>
       <div class="field"><label class="lbl" for="sgLoop">Repeat</label><select id="sgLoop"><option value="all">The whole song</option>${S.patterns.found.map(p => `<option value="${p.letter}"${SG.loop === p.letter ? ' selected' : ''}>Only ${p.letter}: ${esc(p.sections[0])}</option>`).join('')}</select></div>
       ${g ? `<div class="field"><label class="lbl" for="sgCapo">Capo</label><select id="sgCapo">${Array.from({ length: 8 }, (_, i) => `<option value="${i}"${S.capo === i ? ' selected' : ''}>${i ? `Fret ${i}` : 'None'}${S.caps.includes(i) ? ', open grips' : ''}</option>`).join('')}</select></div>` : ''}
+      ${!g && SG.how === 'app' && !guitarSound() ? `<div class="field"><label class="lbl" for="sgPat">Accompaniment</label><select id="sgPat"><option value="">Plain chords</option>${COMP_PATTERNS.filter(p => p.beats === S.beats).map(p => `<option value="${p.id}"${songPrefs(S.song.id).pat === p.id ? ' selected' : ''}>${p.name}</option>`).join('')}</select></div>` : ''}
     </div>
+    ${!g && SG.how !== 'app' ? `<p class="hint">${SG.how === 'wait' ? 'Play each chord when you are ready. The song waits until it is right, then moves on.' : 'Play each chord as it comes. A chord that lasts several bars only has to be played once.'} Any octave and any inversion will do.</p>${earBar()}` : ''}
     <p class="now-line" id="sgNow" aria-live="off"></p>
+    <div id="sgResult">${SG.result}</div>
     <div class="boxes${g ? '' : ' pianos'}">${S.unique.map(c => chordCard(c, g ? S.capo : 0)).join('')}</div>
     ${chartHtml(S, { sub })}`;
 }
@@ -165,6 +170,7 @@ function playSong(S) {
   const bars = barsToPlay(S), voiced = voiceChords(bars.flatMap(b => b.bar));
   let at = 0;
   bars.forEach(b => { b.v = voiced.slice(at, at += b.bar.length); });
+  const pat = !useGuitar() && COMP_PATTERNS.find(p => p.id === songPrefs(S.song.id).pat && p.beats === S.beats), hits = pat ? compHits(bars.map(b => b.bar.map((c, i) => ({ c, v: b.v[i] }))), pat) : null;
   SG.running = true;
   loadSamples(state.inst);
   startSession(SG, 'song', S.song.title.slice(0, 80), S.bpm);
@@ -178,6 +184,7 @@ function playSong(S) {
     clickAt('sub', when);
     const which = Math.min(n - 1, Math.floor(beat * n / S.beats)), first = beat === Math.ceil(which * S.beats / n), c = B.bar[which];
     if (guitarSound()) strumAt(songGrip(c, S.capo), when, state.inst, { gap: 0.014, vol: first ? 0.62 : 0.36 });
+    else if (hits) hits.filter(h => h.bar === k % bars.length && Math.floor(h.t) === (k % bars.length) * S.beats + beat).forEach(h => h.notes.forEach(m => playAt(m, when + (h.t % 1) * len, 'piano', null, h.hand === 'L' ? 0.7 : 0.48, h.d * len * 0.95)));
     else {
       const v = B.v[which];
       if (first) playAt(v.bass, when, state.inst, null, 0.75, len * 1.9);
@@ -197,6 +204,98 @@ function showBar(S, B, which, beat, next, last) {
   $$('.boxes [data-chord]', box).forEach(x => x.classList.toggle('playing', x.dataset.chord === symbolOf(c)));
   const show = x => symbolOf(useGuitar() ? shapeOf(x, S.capo) : x);
   if ($('sgNow')) $('sgNow').innerHTML = `${esc(S.sections[B.si].name)}: <b>${hidden ? '?' : show(c)}</b> beat ${beat + 1}${SG.tab === 'heart' ? '' : last ? ', then the end' : `, next ${show(next.bar[0])}`}`;
+}
+
+/* ---------- The user plays the song ----------
+   The chords in order, with a chord that is repeated counted once: { c, at (beats from the start), len, spots } */
+function songSteps(S) {
+  const once = barsToPlay(S), bars = SG.loop === 'all' ? once : [...once, ...once], out = [];
+  bars.forEach((B, k) => B.bar.forEach((c, ci) => {
+    const n = B.bar.length, from = k * S.beats + Math.ceil(ci * S.beats / n), len = Math.ceil((ci + 1) * S.beats / n) - Math.ceil(ci * S.beats / n), last = out[out.length - 1], spot = { B, ci };
+    if (last && symbolOf(last.c) === symbolOf(c)) { last.len += len; last.spots.push(spot); } else out.push({ c, at: from, len, spots: [spot], state: '' });
+  }));
+  return { steps: out, bars };
+}
+function markStep(p) {
+  p.spots.forEach(({ B, ci }) => { const el = $('sgBox').querySelector(`[data-bar="${B.si}:${B.bi}"]`), b = el && el.children[ci]; if (b) { b.classList.remove('hit', 'late', 'missed'); if (p.state) b.classList.add(p.state); } });
+}
+async function songByMe(S) {
+  stopAll(); SG.result = ''; if ($('sgResult')) $('sgResult').innerHTML = '';
+  const { steps, bars } = songSteps(S), timed = SG.how === 'time', sec = 60 / S.bpm, me = SG.me = { steps, S, i: 0, t0: null, prev: null, began: null, wrong: 0, timed };
+  $$('.sch', $('sgBox')).forEach(b => b.classList.remove('hit', 'late', 'missed'));
+  const start = k => me.t0 + steps[k].at * sec, early = k => Math.min(0.35, steps[k].len * sec * 0.35);
+  const ready = await openEar({
+    wantAt(t) {
+      if (!timed) return me.i < steps.length ? chordWant(steps[me.i].c, me.i) : null;
+      if (me.t0 === null) return null;
+      let k = steps.length - 1;
+      while (k > 0 && t < start(k) - early(k)) k--;
+      return t < start(k) - early(k) ? null : chordWant(steps[k].c, k);
+    },
+    onResult(r) {
+      const p = steps[r.id];
+      if (SG.me !== me || !p) return;
+      if (timed) {
+        if (p.state === 'hit' || p.state === 'late') return;
+        if (!r.ok) { me.wrong++; if ($('sgHeard')) $('sgHeard').textContent = heardText(r); return; }
+        p.off = r.t - start(r.id); p.state = Math.abs(p.off) <= Math.max(0.18, Math.min(0.3, sec * 0.35)) ? 'hit' : 'late'; markStep(p);
+        if ($('sgHeard')) $('sgHeard').textContent = p.state === 'hit' ? 'In time' : p.off > 0 ? 'Right, but late' : 'Right, but early';
+        return;
+      }
+      if (r.id !== me.i) return;
+      if (!r.ok) { p.slip = true; me.wrong++; if ($('sgHeard')) $('sgHeard').textContent = heardText(r); return; }
+      p.state = p.slip ? 'late' : 'hit'; markStep(p);
+      if (me.prev !== null) { p.ms = (r.t - me.prev) * 1000; addChange(practiceData().piano.changes, steps[me.i - 1].c, p.c, p.ms); } else me.began = r.t;
+      me.prev = r.t; me.i++;
+      if (me.i === steps.length) return songDone(me);
+      waitAt(me);
+    }
+  });
+  if (SG.me !== me) return;
+  if (!ready) { SG.me = null; drawTab(); return; }
+  SG.running = true;
+  startSession(SG, 'song', S.song.title.slice(0, 80), timed ? S.bpm : null);
+  $('sgPlay').textContent = 'Stop';
+  if (!timed) return waitAt(me);
+  startClock({ bpm: () => S.bpm, beats: () => S.beats, onBeat({ bar, beat }, when) {
+    const aloud = !bar || mayAccompany();
+    if (!bar) { clickAt(beat ? 'beat' : 'accent', when); if (!beat) me.t0 = when + S.beats * sec; atTime(when, () => { if ($('sgNow')) $('sgNow').textContent = `Count in: ${beat + 1}`; }); return; }
+    const k = bar - 1;
+    if (k >= bars.length) { if (k === bars.length && beat === Math.min(1, S.beats - 1)) atTime(when + 0.3, () => { if (SG.me === me) songDone(me); }); return; }
+    if (aloud) clickAt(beat ? 'sub' : 'beat', when);
+    const B = bars[k], n = B.bar.length, which = Math.min(n - 1, Math.floor(beat * n / S.beats)), j = steps.findIndex(p => p.at === k * S.beats + beat);
+    atTime(when, () => {
+      if (SG.me !== me) return;
+      const heard = $('sgHeard') ? $('sgHeard').textContent : '';
+      showBar(S, B, which, beat, bars[(k + 1) % bars.length], k + 1 >= bars.length);
+      if ($('sgNow')) $('sgNow').innerHTML += ` <span id="sgHeard">${j > -1 ? '' : heard}</span>`;
+    });
+    // The chord before has had its time, and the microphone a moment to decide
+    if (j > 0) atTime(when + 0.9, () => { const p = steps[j - 1]; if (SG.me === me && !p.state) { p.state = 'missed'; markStep(p); } });
+  } });
+}
+function waitAt(me) {
+  const p = me.steps[me.i], { B, ci } = p.spots[0], next = me.steps[me.i + 1];
+  showBar(me.S, B, ci, 0, B, false);
+  $('sgNow').innerHTML = `${esc(me.S.sections[B.si].name)}: <b>${symbolOf(p.c)}</b>${next ? `, next ${symbolOf(next.c)}` : ', then the end'} <span id="sgHeard"></span>`;
+}
+function songDone(me) {
+  const { steps, S, timed } = me, n = steps.length, count = s => steps.filter(p => p.state === s).length;
+  steps.forEach(p => { if (!p.state) p.state = 'missed'; });
+  const hit = count('hit'), late = count('late'), pct = Math.round(100 * (hit + (timed ? late * 0.5 : 0)) / n);
+  const marks = steps.map(p => [p, p.state]), changes = steps.map((p, i) => ({ i, ms: p.ms || 0, state: p.state })).filter(x => x.i);
+  // The change to practise: the slowest one, or the one that was missed most
+  const bad = timed ? changes.filter(x => x.state !== 'hit') : [...changes].sort((a, b) => b.ms - a.ms), names = x => [symbolOf(steps[x.i - 1].c), symbolOf(steps[x.i].c)];
+  const often = timed ? bad.map(x => [x, bad.filter(y => names(y).join() === names(x).join()).length]).sort((a, b) => b[1] - a[1])[0] : bad[0] && [bad[0]];
+  stopAll(); savePractice();
+  const best = practiceData().piano.best, key = 'song:' + S.song.id.slice(0, 40), better = timed && pct && !(best[key] >= pct);
+  if (better) { best[key] = pct; savePractice(); }
+  SG.result = `<div class="done"><p class="done-n"><b>${pct}%</b> ${timed ? 'in time' : 'right at the first try'}</p>
+    <p>${timed ? `${hit} in time, ${late} right but early or late, ${count('missed')} missed, of ${plural(n, 'chord')}.${better ? ' Your best so far.' : ''}` : `${plural(n, 'chord')} in ${Math.round(me.prev - me.began)} seconds.`}</p>
+    ${often ? `<p>${timed ? 'Most trouble' : 'Slowest'}: ${names(often[0]).join(' to ')}${timed ? '' : `, ${(often[0].ms / 1000).toFixed(1)} seconds`}. <button class="ghost" data-practise="${esc(names(often[0]).join(' '))}">Practise this change</button></p>` : ''}</div>`;
+  drawTab();
+  marks.forEach(([p, s]) => { p.state = s; markStep(p); });
+  $('sgResult').scrollIntoView({ block: 'center' });
 }
 
 /* ================= BY HEART ================= */
@@ -236,7 +335,7 @@ function quizHtml(S) {
   }
   const q = Z.qs[Z.i];
   return `<div class="run"><div class="run-top"><button class="run-x" id="sgQuizEnd">End the test</button><p class="run-name">${Z.i + 1} of ${Z.qs.length}</p></div>
-    <div class="run-ask"><h2>${q.kind === 'form' ? q.title : esc(q.title)}</h2><p class="run-where">${q.kind === 'chords' ? `${keyText(S.key)}. Tap or type the chords in order${useGuitar() ? ', or play them' : ', or play them on a MIDI keyboard'}.` : ''}</p></div>
+    <div class="run-ask"><h2>${q.kind === 'form' ? q.title : esc(q.title)}</h2><p class="run-where">${q.kind === 'chords' ? `${keyText(S.key)}. Tap or type the chords in order, or play them.` : ''}</p></div>
     <div class="slots">${q.answer.map((a, i) => {
       const has = i < Z.picks.length, ok = has && Z.picks[i] === a, o = has ? q.options.find(x => x.id === Z.picks[i]) : null;
       return `<span class="slot${has ? ' has' : ''}${Z.checked ? (ok ? ' ok' : ' no') : ''}" style="${o ? hueStyle(o.hue) : ''}"><b>${has ? Z.picks[i] : '&nbsp;'}</b>${Z.checked && !ok ? `<small>${a}</small>` : ''}</span>`;
@@ -245,7 +344,7 @@ function quizHtml(S) {
     <p class="typed" id="sgTyped" aria-live="polite" hidden></p>
     <div class="run-fb" aria-live="polite">${Z.checked ? `<p class="verdict ${Z.done[Z.i].right === q.answer.length ? 'good' : 'bad'}">${Z.done[Z.i].right} of ${q.answer.length} right</p>` : ''}<p id="sgHeard"></p></div>
     <div class="run-btns">${Z.checked ? `<button class="primary" id="sgNext">${Z.i === Z.qs.length - 1 ? 'See the result' : 'Next part'}</button>` : `<button class="primary" id="sgCheck"${Z.picks.length === q.answer.length ? '' : ' disabled'}>Check</button>`}
-      ${q.kind === 'chords' ? '<button class="ghost" id="sgHear">Hear this part</button>' : ''}${q.kind === 'chords' && useGuitar() && !Z.checked ? `<button class="ghost" id="sgMic" aria-pressed="${!!SG.mic}">${SG.mic ? 'Stop listening' : 'Answer with my guitar'}</button>` : ''}</div></div>`;
+      ${q.kind === 'chords' ? '<button class="ghost" id="sgHear">Hear this part</button>' : ''}${q.kind === 'chords' && !Z.checked ? `<button class="ghost" id="sgMic" aria-pressed="${!!SG.mic}">${SG.mic ? 'Stop listening' : `Answer with my ${useGuitar() ? 'guitar' : 'piano'}`}</button>` : ''}</div></div>`;
 }
 const sgTyper = makeTyper({
   box: 'sgTyped',
@@ -282,7 +381,21 @@ const chordFrom = (midis, options) => {
   const fits = options.map(o => { const want = chordPcs(o.chord), hit = want.filter(p => pcs.includes(p)).length; return { o, score: hit / want.length - 0.34 * pcs.filter(p => !want.includes(p)).length, hit }; }).filter(x => x.hit >= Math.min(3, chordPcs(x.o.chord).length)).sort((a, b) => b.score - a.score);
   return fits.length && fits[0].score > 0.6 && (fits.length === 1 || fits[0].score > fits[1].score + 0.05) ? fits[0].o : null;
 };
+// The piano has its own recognition, in listening.js
+async function startPianoMic() {
+  const run = SG.mic = { ear: true };
+  const ready = await openEar({
+    mic: true,
+    wantAt() { const Z = SG.quiz, q = Z && Z.qs[Z.i]; return q && q.kind === 'chords' && !Z.checked && Z.picks.length < q.answer.length ? { id: `${Z.i}:${Z.picks.length}`, options: q.options.map(o => ({ ...chordWant(o.chord), o })) } : null; },
+    onResult(r) { if (r.ok) { quizPick(r.o.o.id); if ($('sgHeard')) $('sgHeard').textContent = `Heard ${r.o.o.label}`; } else if ($('sgHeard')) $('sgHeard').textContent = 'I did not catch that one. Play it once more.'; }
+  });
+  if (SG.mic !== run) return;
+  if (!ready) SG.mic = null;
+  drawTab();
+  if ($('sgHeard')) $('sgHeard').textContent = ready ? 'Listening…' : EAR.trouble;
+}
 async function startSongMic() {
+  if (!useGuitar()) return startPianoMic();
   const run = SG.mic = { stream: null, timer: null };
   try {
     const c = ctx(), stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
@@ -312,6 +425,7 @@ async function startSongMic() {
 function stopSongMic() {
   const m = SG.mic; SG.mic = null;
   if (!m) return;
+  if (m.ear) return closeEar();
   clearInterval(m.timer);
   if (m.stream) m.stream.getTracks().forEach(t => t.stop());
 }
@@ -322,7 +436,9 @@ const songNow = () => { const s = songById(current.sub); return s ? readSong(s) 
 function drawTab() {
   const S = songNow(), box = $('sgTab');
   if (!S || !box) return;
+  if (SG.tab !== 'play') SG.result = '';
   box.innerHTML = SG.tab === 'understand' ? understandHtml(S) : SG.tab === 'play' ? playHtml(S) : heartHtml(S);
+  renderEar();
 }
 function renderSong() {
   const S = songNow();
@@ -348,6 +464,7 @@ PAGES.songs = {
   init() {
     STOP_HOOKS.push(() => {
       endSession(SG);
+      if (SG.me) { SG.me = null; closeEar(); }
       if (!SG.running) return;
       SG.running = false; SG.now = null;
       $$('#sgBox .now, #sgBox .playing').forEach(x => x.classList.remove('now', 'playing'));
@@ -372,16 +489,17 @@ PAGES.songs = {
       if (t.id === 'sgTempo') { songPrefs(current.sub).bpm = +t.value; $('sgTempoOut').textContent = t.value; if (SG.session) SG.session.bpm = +t.value; }
     });
     box.addEventListener('change', e => {
-      const t = e.target, pr = ['sgKey', 'sgTo', 'sgCapo', 'sgTempo', 'sgLoop'].includes(t.id) ? songPrefs(current.sub) : null;
+      const t = e.target, pr = ['sgKey', 'sgTo', 'sgCapo', 'sgTempo', 'sgLoop', 'sgPat'].includes(t.id) ? songPrefs(current.sub) : null;
       if (!pr) return;
       if (t.id === 'sgTempo') { songStore.write(); return; }
-      stopAll(); SG.quiz = null; stopSongMic();
+      stopAll(); SG.quiz = null; SG.result = ''; stopSongMic();
+      if (t.id === 'sgPat') pr.pat = t.value;
       if (t.id === 'sgKey') { pr.key = t.value; delete pr.to; delete pr.capo; }
       if (t.id === 'sgTo') { pr.to = t.value; delete pr.capo; }
       if (t.id === 'sgCapo') pr.capo = +t.value;
       if (t.id === 'sgLoop') SG.loop = t.value;
       songStore.write();
-      if (t.id === 'sgCapo' || t.id === 'sgLoop') drawTab(); else renderSong();
+      if (['sgCapo', 'sgLoop', 'sgPat'].includes(t.id)) drawTab(); else renderSong();
       if ($(t.id)) $(t.id).focus({ preventScroll: true });
     });
     box.addEventListener('click', e => {
@@ -398,7 +516,9 @@ PAGES.songs = {
       if (!S) return;
       if (b.id === 'sgCopy') { const id = newSongId(); songStore.data.songs.unshift({ id, title: S.song.title.slice(0, 73) + ' (copy)', chart: S.song.chart, bpm: S.bpm, beats: S.beats }); songStore.write(); SG.draft = null; return go('songs', id + '-edit'); }
       if (b.closest('#sgTabs')) { stopAll(); stopSongMic(); SG.tab = b.dataset.v; SG.quiz = null; SG.pick = null; return renderSong(); }
-      if (b.id === 'sgPlay') return SG.running ? stopAll() : playSong(S);
+      if (b.id === 'sgPlay') return SG.running || SG.me ? stopAll() : SG.tab === 'play' && SG.how !== 'app' && !useGuitar() ? songByMe(S) : playSong(S);
+      if (b.closest('#sgHow')) { stopAll(); SG.how = b.dataset.v; SG.result = ''; return drawTab(); }
+      if (b.dataset.practise) { state.changeText = b.dataset.practise; save(); return go('piano', 'changes'); }
       if (b.id === 'sgQuiz') { stopAll(); SG.quiz = makeQuiz(S); sgTyper.reset(); drawTab(); window.scrollTo(0, 0); return; }
       if (b.id === 'sgQuizEnd') { stopAll(); stopSongMic(); SG.quiz = null; return drawTab(); }
       if (b.id === 'sgUndo') { SG.quiz.picks.pop(); return drawTab(); }
@@ -428,8 +548,9 @@ PAGES.songs = {
     state.songId = sub;
     renderSong();
   },
-  leave() { stopSongMic(); SG.quiz = null; SG.pick = null; SG.draft = null; SG.confirm = false; SG.loop = 'all'; SG.step = 0; },
-  onMidi(m, held) {
+  leave() { stopSongMic(); SG.quiz = null; SG.pick = null; SG.draft = null; SG.confirm = false; SG.loop = 'all'; SG.step = 0; SG.result = ''; },
+  onMidi(m, held, down) {
+    if (SG.me) return earKey(m, held, down, MIDI.vel);
     const Z = SG.quiz, q = Z && Z.qs[Z.i];
     if (!q || q.kind !== 'chords' || Z.checked) return;
     const pcs = new Set([...held].map(x => x % 12)), o = q.options.find(x => { const w = chordPcs(x.chord); return w.length === pcs.size && w.every(p => pcs.has(p)); });

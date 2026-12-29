@@ -29,7 +29,7 @@ ANSWER_POINTS = {
 }
 EXERCISES = list(ANSWER_POINTS)
 # Practice without right or wrong answers, saved as sessions
-ACTIVITIES = ["metronome", "drill", "progressions", "changes", "song"]
+ACTIVITIES = ["metronome", "drill", "progressions", "changes", "song", "piano"]
 STREAK_EVERY, STREAK_BONUS = 10, 5      # every 10th correct answer in a row gives 5 extra points
 PRACTICE_POINTS_PER_DAY = 30            # 1 point per minute of metronome or play-along, at most 30 a day
 DAY_BONUS = 5                           # every day with any practice, to reward practising often

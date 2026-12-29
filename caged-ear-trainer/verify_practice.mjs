@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-const src = ['theory', 'harmony', 'exercises'].map(f => readFileSync(new URL(`./static/${f}.js`, import.meta.url), 'utf8')).join('\n');
+const src = ['theory', 'harmony', 'exercises', 'piano'].map(f => readFileSync(new URL(`./static/${f}.js`, import.meta.url), 'utf8')).join('\n');
 const H = new Function(`${src}
   return { parseChord, symbolOf, chordPcs, gripFor, positionMidis, parseChart, chordsOf, findKey, keyText, roman, explain, songPatterns, transposeChord, hiddenAt, nextReview, HIDE_STEPS,
     SONG_LIBRARY, PROGS, loopChords, knownProg, capoChoices, PRACTICE, AREAS, nextQuestion, remember, newMemory, levelState, currentLevel, mostMixed, dayPlan, practiceById, rhythmHits, spell, naming, lookSeconds, typedNames, typedNotes, typeKey, typedPick,

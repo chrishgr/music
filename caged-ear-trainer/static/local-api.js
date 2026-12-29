@@ -11,7 +11,7 @@ const LocalApi = (() => {
     fretname: 1, fretfind: 2, fretiv: 1, fretdeg: 2, grip: 1, triadroot: 1,
     keychord: 2, keyread: 1, nearest: 1, staff: 1, keysig: 1, spelliv: 1, spellchord: 1, song_recall: 2
   };
-  const EX = Object.keys(POINTS), ACTS = ['metronome', 'drill', 'progressions', 'changes', 'song'];
+  const EX = Object.keys(POINTS), ACTS = ['metronome', 'drill', 'progressions', 'changes', 'song', 'piano'];
   const STREAK_EVERY = 10, STREAK_BONUS = 5, PRACTICE_MAX = 30, DAY_BONUS = 5, GAP = 120, FIRST = 10, MIN_ACC = 10;
   const ADDITIVE = ['points', 'answers', 'correct', 'minutes', 'days'];
 
