@@ -253,8 +253,8 @@ async function startSing() {
   const run = R.sing = { stream: null, timer: null, hold: 0 };
   try {
     const c = ctx();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
-    if (R.sing !== run) { stream.getTracks().forEach(t => t.stop()); return; }
+    const stream = await openMicStream({ echoCancellation: false, autoGainControl: false, noiseSuppression: false });
+    if (R.sing !== run) { closeMicStream(stream); return; }
     run.stream = stream;
     const an = c.createAnalyser(), buf = new Float32Array(4096);
     an.fftSize = 4096;
@@ -280,7 +280,7 @@ function stopSing() {
   const s = R.sing; R.sing = null;
   if (!s) return;
   clearInterval(s.timer);
-  if (s.stream) s.stream.getTracks().forEach(t => t.stop());
+  if (s.stream) closeMicStream(s.stream);
 }
 
 /* ---------- Drawing a question ---------- */

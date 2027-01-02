@@ -230,7 +230,7 @@ function startJam() {
 function closeJamMic() {
   JAM.request = null;
   clearInterval(JAM.timer);
-  if (JAM.stream) JAM.stream.getTracks().forEach(t => t.stop());
+  if (JAM.stream) closeMicStream(JAM.stream);
   JAM.stream = JAM.analyser = null;
   $('jamMic').textContent = 'Enable microphone';
   $('jamMic').setAttribute('aria-pressed','false');
@@ -242,8 +242,8 @@ async function toggleJamMic() {
   $('jamMic').textContent = 'Cancel microphone';
   try {
     const c = ctx();
-    const stream = await navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false, noiseSuppression:false}});
-    if (JAM.request !== token) return stream.getTracks().forEach(t => t.stop());
+    const stream = await openMicStream({autoGainControl:false, noiseSuppression:false});
+    if (JAM.request !== token) return closeMicStream(stream);
     JAM.stream = stream;
     const analyser = c.createAnalyser();
     JAM.analyser = analyser;

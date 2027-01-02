@@ -64,17 +64,46 @@ function save() {
 }
 
 /* ================= AUDIO ================= */
-const audio = { ctx: null, master: null, cache: new Map(), live: [], timers: [] };
+const audio = { ctx: null, master: null, cache: new Map(), live: [], timers: [], mics: new Set() };
+/* An iPhone on silent mutes a page that only uses Web Audio, unless the page says it plays music ('playback'; Safari 17 and later).
+   The microphone does not work with that type, so while it is open the browser chooses ('auto'), which is heard on silent too. */
+function soundType() {
+  if (!navigator.audioSession) return;
+  try { navigator.audioSession.type = audio.mics.size ? 'auto' : 'playback'; } catch (e) { /* the browser keeps its own choice */ }
+}
+// Every use of the microphone goes through these two, so that the sound type follows it
+async function openMicStream(constraints) {
+  const use = {};
+  audio.mics.add(use); soundType();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+    audio.mics.add(stream);
+    // stop() sends no 'ended'; this is for a microphone that is taken away
+    stream.getTracks().forEach(t => t.addEventListener('ended', () => closeMicStream(stream)));
+    return stream;
+  } finally { audio.mics.delete(use); soundType(); }
+}
+function closeMicStream(stream) {
+  stream.getTracks().forEach(t => t.stop());
+  audio.mics.delete(stream); soundType();
+}
+// 'suspended' before the first tap; an iPhone also says 'interrupted' after a call, a locked screen or another app
+function wakeSound() {
+  if (audio.ctx && !['running', 'closed'].includes(audio.ctx.state)) audio.ctx.resume().catch(() => { /* the next tap tries again */ });
+}
+// Safari only lets sound start from a tap or a key, so a sound that was started by a timer is let through at the next one
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, wakeSound, { capture: true, passive: true }));
 function ctx() {
   if (!audio.ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
+    soundType();
     audio.ctx = new C();
     const comp = audio.ctx.createDynamicsCompressor();
     audio.master = audio.ctx.createGain();
     audio.master.gain.value = 0.55;
     audio.master.connect(comp); comp.connect(audio.ctx.destination);
   }
-  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  wakeSound();
   return audio.ctx;
 }
 /* Recorded notes for the piano and the acoustic guitar (static/sounds, see CREDITS.txt there): one for every third

@@ -106,7 +106,7 @@ German and Nordic (H for B natural, B for B flat). The root you choose is shared
 Open <https://chrishgr.github.io/music/> in Chrome on Android and choose *Install app* (or *Add to Home screen*) in the
 menu, or *Install the app* under Settings. It gets its own icon, opens without the address bar and works without a network
 after the first visit. With a network the newest version is fetched each time it is opened. On an iPhone, use *Add to Home
-Screen* in Safari's share menu.
+Screen* in Safari's share menu. The app is heard there on silent too (iOS 17 and later), so music from another app stops when it plays.
 
 ## Use it in the browser
 

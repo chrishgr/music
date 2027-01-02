@@ -32,14 +32,14 @@ function closeMic() {
   EAR.mic = null; EAR.level = 0;
   if (!m) return;
   clearInterval(m.timer);
-  if (m.stream) m.stream.getTracks().forEach(t => t.stop());
+  if (m.stream) closeMicStream(m.stream);
 }
 async function openMic() {
   const run = EAR.mic = { stream: null, timer: null };
   try {
     const c = ctx();
-    run.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
-    if (EAR.mic !== run) { run.stream.getTracks().forEach(t => t.stop()); return false; }
+    run.stream = await openMicStream({ echoCancellation: false, autoGainControl: false, noiseSuppression: false });
+    if (EAR.mic !== run) { closeMicStream(run.stream); return false; }
     const src = c.createMediaStreamSource(run.stream), node = size => { const a = c.createAnalyser(); a.fftSize = size; a.smoothingTimeConstant = 0; src.connect(a); return a; };
     const quick = node(1024), fine = node(16384), sr = c.sampleRate, strike = strikeFinder(sr);
     const qs = new Float32Array(512), fs = new Float32Array(8192), wave = new Float32Array(1024), long = new Float32Array(4096);
