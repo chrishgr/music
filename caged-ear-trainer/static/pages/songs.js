@@ -415,8 +415,8 @@ async function startSongMic() {
   if (!useGuitar()) return startPianoMic();
   const run = SG.mic = { stream: null, timer: null };
   try {
-    const c = ctx(), stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
-    if (SG.mic !== run) { stream.getTracks().forEach(t => t.stop()); return; }
+    const c = ctx(), stream = await openMicStream({ echoCancellation: false, autoGainControl: false, noiseSuppression: false });
+    if (SG.mic !== run) { closeMicStream(stream); return; }
     run.stream = stream;
     const an = c.createAnalyser(); an.fftSize = 16384; an.smoothingTimeConstant = 0.1;
     c.createMediaStreamSource(stream).connect(an);
@@ -444,7 +444,7 @@ function stopSongMic() {
   if (!m) return;
   if (m.ear) return closeEar();
   clearInterval(m.timer);
-  if (m.stream) m.stream.getTracks().forEach(t => t.stop());
+  if (m.stream) closeMicStream(m.stream);
 }
 
 /* ================= THE PAGE ================= */

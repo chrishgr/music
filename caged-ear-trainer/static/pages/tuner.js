@@ -90,10 +90,8 @@ async function startMic() {
   const token = mic.pending = {};
   try {
     const c = ctx();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }   // raw signal gives the most stable pitch
-    });
-    if (token !== mic.pending) return stream.getTracks().forEach(t => t.stop());
+    const stream = await openMicStream({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });   // raw signal gives the most stable pitch
+    if (token !== mic.pending) return closeMicStream(stream);
     mic.stream = stream;
     stream.getAudioTracks()[0].onended = () => { if (mic.stream === stream) stopMic(); };
     const analyser = c.createAnalyser();
@@ -114,7 +112,7 @@ function stopMic() {
   mic.pending = null;
   clearInterval(mic.timer);
   HIT_TIMER.cancel();
-  if (mic.stream) mic.stream.getTracks().forEach(t => t.stop());
+  if (mic.stream) closeMicStream(mic.stream);
   Object.assign(mic, { stream: null, analyser: null, hist: [] });
   renderReading(null);
   renderTuner();

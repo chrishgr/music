@@ -17,12 +17,12 @@ async function startHum() {
   HU.trouble = '';
   try {
     const c = ctx();
-    run.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
-    if (HU.rec !== run) return run.stream.getTracks().forEach(t => t.stop());
+    run.stream = await openMicStream({ echoCancellation: false, autoGainControl: false, noiseSuppression: false });
+    if (HU.rec !== run) return closeMicStream(run.stream);
     const url = URL.createObjectURL(new Blob([HUM_WORKLET], { type: 'text/javascript' }));
     if (!audio.humWorklet) { await c.audioWorklet.addModule(url); audio.humWorklet = true; }
     URL.revokeObjectURL(url);
-    if (HU.rec !== run) return run.stream.getTracks().forEach(t => t.stop());
+    if (HU.rec !== run) return closeMicStream(run.stream);
     run.sr = c.sampleRate;
     run.src = c.createMediaStreamSource(run.stream); run.node = new AudioWorkletNode(c, 'hum-recorder', { numberOfOutputs: 1 });
     run.node.port.onmessage = e => { if (HU.rec !== run) return; run.parts.push(e.data); run.n += e.data.length; if (run.n > HUM_MAX * run.sr) stopHum(); };
@@ -47,7 +47,7 @@ function closeHum() {
   HU.rec = null;
   if (!r) return;
   clearInterval(r.timer);
-  if (r.stream) r.stream.getTracks().forEach(t => t.stop());
+  if (r.stream) closeMicStream(r.stream);
   if (r.src) r.src.disconnect();
   if (r.node) { r.node.port.onmessage = null; r.node.disconnect(); }
 }

@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const elements = new Map(), storage = new Map();
-const document = { querySelectorAll: () => [], getElementById(id) {
+const document = { addEventListener() {}, querySelectorAll: () => [], getElementById(id) {
   if (!elements.has(id)) elements.set(id, { children: [], setAttribute(){}, replaceChildren() {} });
   return elements.get(id);
 }};
